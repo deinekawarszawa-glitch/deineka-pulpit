@@ -198,7 +198,9 @@ table.mini select{border:1px solid var(--fornir-d);border-radius:5px;padding:4px
 <script>
 'use strict';
 /* ================================================================
-   DEINEKA — Pulpit finansowy · PWA v6.2
+   DEINEKA — Pulpit finansowy · PWA v6.2.1
+   POPRAWKI 25.07.2026: tabRow przy zapisie (ochrona przed duplikatami numerów),
+   ostrzeżenie przy przepełnieniu localStorage.
    Frontend statyczny (GitHub Pages) + API w Google Apps Script.
    Offline-first: cache danych + kolejka operacji w localStorage,
    po odzyskaniu sieci paczka POST → Code.gs → Google Sheets.
@@ -240,7 +242,10 @@ const $=s=>document.querySelector(s);
 // ---------- Magazyn lokalny ----------
 const K_CFG='deineka_pwa_cfg', K_DANE='deineka_pwa_dane', K_OPS='deineka_pwa_ops';
 const ls={get(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null;}catch(e){return null;}},
-  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){
+    console.error('localStorage:',e);
+    if(k===K_OPS)alert('Brak miejsca w pamięci telefonu — operacja mogła się nie zapisać. Zsynchronizuj przy zasięgu.');
+    return false;}},
   del(k){try{localStorage.removeItem(k);}catch(e){}}};
 
 let CFG=ls.get(K_CFG);           // {url, token, device}
@@ -793,7 +798,7 @@ function odswiezOsoby(){
 function zapiszModal(){
   const o=DB.orders.find(x=>x.id===modId);if(!o)return;
   const m=$('#modZam');
-  const p={orderId:o.id,doplata:R(+($('#inDoplata').value)||0),koszty:{},prow:{},osoby:{},wyklucz:{}};
+  const p={orderId:o.id,tabRow:o.tabRow,doplata:R(+($('#inDoplata').value)||0),koszty:{},prow:{},osoby:{},wyklucz:{}};
   m.querySelectorAll('[data-koszt]').forEach(i=>{p.koszty[i.dataset.koszt]=R(+i.value||0);});
   m.querySelectorAll('[data-prow]').forEach(i=>{p.prow[i.dataset.prow]=R(+i.value||0);});
   const inne=m.querySelector('[data-inne]');p.inne=inne?R(+inne.value||0):0;
@@ -961,14 +966,14 @@ document.addEventListener('DOMContentLoaded',()=>{
     e.preventDefault();const o=DB?DB.orders.find(x=>x.id===modId):null;if(!o)return;
     const f=new FormData(e.target);
     if(e.target.matches('[data-add-wplata]')){
-      dispatch('add_wplata',{orderId:o.id,data:f.get('data')||dzis(),typ:f.get('typ'),
+      dispatch('add_wplata',{orderId:o.id,tabRow:o.tabRow,data:f.get('data')||dzis(),typ:f.get('typ'),
         kwota:R(+f.get('kwota')||0),komentarz:(f.get('komentarz')||'').trim()});
     }else if(e.target.matches('[data-add-wyplata]')){
-      dispatch('add_wyplata',{orderId:o.id,data:f.get('data')||dzis(),rola:f.get('rola'),
+      dispatch('add_wyplata',{orderId:o.id,tabRow:o.tabRow,data:f.get('data')||dzis(),rola:f.get('rola'),
         osoba:f.get('osoba')||'',typ:f.get('typ'),kwota:R(+f.get('kwota')||0),
         komentarz:(f.get('komentarz')||'').trim()});
     }else if(e.target.matches('[data-add-faktura]')){
-      dispatch('add_faktura',{orderId:o.id,data:f.get('data')||dzis(),dostawca:f.get('dostawca'),
+      dispatch('add_faktura',{orderId:o.id,tabRow:o.tabRow,data:f.get('data')||dzis(),dostawca:f.get('dostawca'),
         kategoria:f.get('kategoria'),kwota:R(+f.get('kwota')||0),nr:(f.get('nr')||'').trim()});
     }
     rysujModal();
