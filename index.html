@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#211c14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>DEINEKA — Pulpit finansowy</title>
+<style>
+/* ====== TOKENY: warsztat / fornir / księga ====== */
+:root{
+  --papier:#f6f2e9; --len:#fdfbf5; --fornir:#e0d4ba; --fornir-d:#c9b892;
+  --orzech:#6b5537; --tusz:#211c14; --szary:#8a8070; --linia:#e3dbc9;
+  --zysk:#2e6b3f; --strata:#a33b2e; --uwaga:#b07c1f; --info:#33586e;
+  --disp:Georgia,'Iowan Old Style','Times New Roman',serif;
+  --ui:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+  --sklejka:repeating-linear-gradient(90deg,#8a6f4d 0 14px,#d9c9a8 14px 22px,#a98c62 22px 34px,#e6dcc4 34px 40px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--papier);color:var(--tusz);font:15px/1.45 var(--ui)}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--orzech);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.topbar{background:var(--tusz);color:#f3ecdd;padding:10px 16px 12px;border-bottom:6px solid transparent;
+  border-image:var(--sklejka) 6;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.marka{display:flex;flex-direction:column;line-height:1.05}
+.marka b{font-family:var(--disp);font-size:22px;letter-spacing:.12em}
+.marka span{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--fornir)}
+.filtry{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.filtry select{background:#2e2820;color:#f3ecdd;border:1px solid #4a4234;border-radius:6px;padding:6px 8px}
+.btn{border:1px solid var(--fornir-d);background:var(--fornir);color:var(--tusz);
+  border-radius:7px;padding:7px 13px;font-weight:600}
+.btn:hover{background:#e9dfc9}
+.btn.cichy{background:transparent;color:#d9cfba;border-color:#4a4234}
+.btn.cichy:hover{color:#fff}
+.btn.zysk{background:var(--zysk);border-color:var(--zysk);color:#fff}
+.btn.strata{background:transparent;border-color:var(--strata);color:var(--strata)}
+.btn.maly{padding:3px 9px;font-size:13px;font-weight:500}
+
+/* pastylka statusu synchronizacji */
+.pigulka{display:flex;align-items:center;gap:7px;background:#2e2820;border:1px solid #4a4234;
+  border-radius:20px;padding:5px 12px;font-size:12.5px;color:#d9cfba;cursor:pointer}
+.pigulka i{width:9px;height:9px;border-radius:50%;background:var(--szary)}
+.pigulka.ok i{background:#5eae72}
+.pigulka.sync i{background:#d9b25a;animation:puls 1s infinite alternate}
+.pigulka.offline i{background:#c96a5b}
+.pigulka.err i{background:var(--strata)}
+@keyframes puls{from{opacity:.4}to{opacity:1}}
+
+.taby{display:flex;gap:2px;padding:0 12px;background:var(--len);border-bottom:1px solid var(--linia);
+  overflow-x:auto;scrollbar-width:none}
+.taby::-webkit-scrollbar{display:none}
+.taby button{background:none;border:none;padding:11px 13px 9px;color:var(--szary);white-space:nowrap;
+  border-bottom:3px solid transparent;font-weight:600;font-size:14px}
+.taby button.on{color:var(--tusz);border-image:var(--sklejka) 3}
+
+main{max-width:1140px;margin:0 auto;padding:16px 12px 60px}
+h2{font-family:var(--disp);font-weight:600;font-size:20px;margin:22px 0 10px}
+h2:first-child{margin-top:4px}
+.hint{color:var(--szary);font-size:13px}
+
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}
+.karta{background:var(--len);border:1px solid var(--linia);border-radius:9px;padding:11px 13px;position:relative;overflow:hidden}
+.karta::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--sklejka);opacity:.85}
+.karta .et{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--szary);margin-bottom:3px}
+.karta .w{font-family:var(--disp);font-size:22px;letter-spacing:.01em;white-space:nowrap}
+.karta .p{font-size:12.5px;color:var(--szary);margin-top:2px}
+.w.plus{color:var(--zysk)} .w.minus{color:var(--strata)}
+
+.przewin{overflow-x:auto;border:1px solid var(--linia);border-radius:9px;background:var(--len)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:640px}
+th{background:var(--fornir);text-align:left;padding:8px 10px;font-size:11.5px;text-transform:uppercase;
+  letter-spacing:.07em;color:#4a3d28;white-space:nowrap;position:sticky;top:0}
+td{padding:7px 10px;border-top:1px solid var(--linia);vertical-align:middle}
+td.kw,th.kw{text-align:right;font-family:var(--mono);font-size:12.8px;white-space:nowrap}
+tr.klik{cursor:pointer}
+tr.klik:hover td{background:#f6efdd}
+tr.suma td{background:#efe7d2;font-weight:700;border-top:2px solid var(--fornir-d)}
+.minus{color:var(--strata)} .plus{color:var(--zysk)}
+
+.zn{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.zn.zaplacone{background:#dcead9;color:var(--zysk)}
+.zn.czesciowo{background:#f3e6c6;color:var(--uwaga)}
+.zn.niezaplacone{background:#f2ded9;color:var(--strata)}
+.zn.nadplata{background:#dbe7ee;color:var(--info)}
+.zn.brak{background:#eae5d8;color:var(--szary)}
+.zn.pl{background:#e6ddc8;color:var(--orzech)} .zn.eu{background:#dbe4ea;color:var(--info)}
+.kropka{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:middle}
+.kropka.k0{background:var(--strata)} .kropka.k1{background:var(--uwaga)} .kropka.k2{background:var(--zysk)}
+
+.forma{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;background:var(--len);
+  border:1px solid var(--linia);border-radius:9px;padding:12px}
+.pole{display:flex;flex-direction:column;gap:3px}
+.pole label{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--szary)}
+.pole input,.pole select{border:1px solid var(--fornir-d);border-radius:6px;padding:7px 8px;background:#fff}
+.pole input.kw{text-align:right;font-family:var(--mono)}
+.forma .akcje{display:flex;align-items:flex-end}
+
+.chipy{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--fornir-d);background:var(--len);border-radius:20px;padding:4px 11px;font-size:12.5px}
+.chip.on{background:var(--tusz);color:var(--fornir);border-color:var(--tusz)}
+
+.slupki{display:flex;align-items:flex-end;gap:6px;height:130px;padding:10px 12px 4px;background:var(--len);
+  border:1px solid var(--linia);border-radius:9px}
+.slupek{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.slupek i{display:block;width:100%;max-width:34px;background:var(--sklejka);border-radius:3px 3px 0 0;
+  border:1px solid #8a6f4d;border-bottom:none;min-height:2px}
+.slupek b{font-size:10.5px;color:var(--szary);font-weight:600}
+
+dialog{border:none;border-radius:11px;padding:0;width:min(880px,96vw);max-height:92vh;background:var(--papier);
+  box-shadow:0 18px 50px rgba(20,15,8,.35)}
+dialog::backdrop{background:rgba(24,19,12,.5)}
+.mod-glowa{background:var(--tusz);color:#f3ecdd;padding:13px 18px;display:flex;gap:12px;align-items:center;
+  border-bottom:5px solid transparent;border-image:var(--sklejka) 5;position:sticky;top:0;z-index:5}
+.mod-glowa h3{font-family:var(--disp);font-size:19px;font-weight:600}
+.mod-glowa .x{margin-left:auto;background:none;border:1px solid #4a4234;color:#d9cfba;border-radius:6px;
+  width:32px;height:32px;font-size:16px}
+.mod-cialo{padding:14px 18px 20px;overflow-y:auto;max-height:calc(92vh - 64px)}
+.sekcja{margin:0 0 18px}
+.sekcja>h4{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--orzech);
+  border-bottom:2px solid var(--fornir);padding-bottom:4px;margin-bottom:9px}
+.wiersz-info{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--szary)}
+.wiersz-info b{color:var(--tusz);font-family:var(--mono)}
+table.mini{min-width:0;font-size:13px}
+table.mini th{position:static}
+table.mini input[type=number]{width:92px;text-align:right;font-family:var(--mono);border:1px solid var(--fornir-d);
+  border-radius:5px;padding:4px 6px}
+table.mini select{border:1px solid var(--fornir-d);border-radius:5px;padding:4px 5px;max-width:120px}
+.podsuma{background:var(--len);border:1px dashed var(--fornir-d);border-radius:8px;padding:9px 13px;
+  display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px}
+.podsuma b{font-family:var(--mono)}
+.stopka-mod{display:flex;gap:10px;justify-content:flex-end;padding-top:6px;position:sticky;bottom:0;
+  background:linear-gradient(transparent,var(--papier) 30%)}
+.pusto{padding:26px;text-align:center;color:var(--szary);font-size:13.5px}
+
+/* ekran konfiguracji */
+.setup{max-width:520px;margin:40px auto;background:var(--len);border:1px solid var(--linia);border-radius:11px;
+  padding:22px;display:flex;flex-direction:column;gap:12px}
+.setup h1{font-family:var(--disp);font-size:23px}
+.setup p{font-size:13.5px;color:var(--szary)}
+.setup input{border:1px solid var(--fornir-d);border-radius:6px;padding:9px 10px;background:#fff;width:100%}
+.setup .blad{color:var(--strata);font-size:13px}
+
+/* panel synchronizacji */
+.op-lista{display:flex;flex-direction:column;gap:8px}
+.op{background:var(--len);border:1px solid var(--linia);border-radius:8px;padding:9px 12px;font-size:13px;
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.op .err{color:var(--strata);flex-basis:100%}
+.op b{font-family:var(--mono)}
+
+@media(max-width:640px){
+  dialog{width:100vw;max-height:100vh;height:100dvh;border-radius:0;margin:0;max-width:100vw}
+  .mod-cialo{max-height:calc(100dvh - 60px)}
+  .karta .w{font-size:19px}
+  main{padding:12px 8px 60px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="marka"><b>DEINEKA</b><span>pulpit finansowy</span></div>
+  <div class="filtry">
+    <button class="pigulka" id="pigulka" title="Stan synchronizacji"><i></i><span id="pigulkaTxt">—</span></button>
+    <select id="fRok" aria-label="Rok"></select>
+    <select id="fMies" aria-label="Miesiąc"></select>
+    <select id="fRynek" aria-label="Rynek">
+      <option value="BOTH">PL + EU</option><option value="PL">PL</option><option value="EU">EU</option>
+    </select>
+    <button class="btn" id="btnNowe">＋ Zamówienie</button>
+    <button class="btn cichy" id="btnUstaw" title="Ustawienia" aria-label="Ustawienia">⚙</button>
+  </div>
+</header>
+
+<nav class="taby" id="taby">
+  <button data-t="pulpit" class="on">Pulpit</button>
+  <button data-t="wplaty">Wpłaty</button>
+  <button data-t="wyplaty">Wypłaty</button>
+  <button data-t="wspolne">Koszty wspólne</button>
+  <button data-t="stat">Statystyka</button>
+  <button data-t="zespol">Zespół</button>
+</nav>
+
+<main id="widok"></main>
+
+<dialog id="modZam"></dialog>
+<dialog id="modNowe"></dialog>
+<dialog id="modSync"></dialog>
+<dialog id="modUstaw"></dialog>
+
+<script>
+'use strict';
+/* ================================================================
+   DEINEKA — Pulpit finansowy · PWA v6.2
+   Frontend statyczny (GitHub Pages) + API w Google Apps Script.
+   Offline-first: cache danych + kolejka operacji w localStorage,
+   po odzyskaniu sieci paczka POST → Code.gs → Google Sheets.
+   Usuwanie wpisów: tylko online (bezpieczne — bez konfliktów wierszy).
+   ================================================================ */
+
+// ---------- Stałe biznesowe (jak w Code.gs) ----------
+const RATES={technolog:.05,produkcja:.07,montazysty:.10,projektant:.05,logistyk:.02,kierownik:.02,sprzedawca:.04};
+const ROLE=['technolog','produkcja','montazysty','projektant','logistyk','kierownik','sprzedawca'];
+const ROLE_ALL=ROLE.concat(['inne']);
+const ROLA_NAZWA={technolog:'Technolog',produkcja:'Produkcja',montazysty:'Montażysta',projektant:'Projektant',
+  logistyk:'Logistyk',kierownik:'Kierownik',sprzedawca:'Sprzedawca',inne:'Inne'};
+const OSOBY_DOMYSLNE={
+  technolog:['Viktor','Aleh','Sergiej'],
+  produkcja:['Merian','Aleksander','Aleks','Mikolaj','Pawel','Maks','Igor'],
+  montazysty:['Dawid','Sebastian','Aleksander','Marcin','Igor'],
+  projektant:['Ewa','Iryna','Vitalij','Yana'],
+  logistyk:['Artem'],kierownik:['Artem','Pawel'],sprzedawca:['Kasia','Ludmila']};
+let OSOBY=OSOBY_DOMYSLNE;
+const TYPY_WYPLAT=['zaliczka','koncowa','bonus','kara','korekta'];
+const TYPY_WPLAT=['zaliczka','rata','koncowa','inne'];
+const KAT_FAKTUR={plyty:'Płyty',reklamacja_plyt:'Reklamacja płyt',akcesoria:'Akcesoria',
+  lakiery:'Lakiery',reklamacja_lakierow:'Reklamacja lakierów',dodatkowe:'Dodatkowe'};
+const DOSTAWCY=['Swiss Krono','Egger','Kronospan','EcoWood','Blum','Hettich','GTV','Sevroll-Bis','Blow','Monraf','DAC-TER','Transport','Allegro','Inne'];
+const KAT_WSPOLNE=['Prywatne','Stałe firmowe','Zmienne firmowe'];
+const MIES=['Styczeń','Luty','Marzec','Kwiecień','Maj','Czerwiec','Lipiec','Sierpień','Wrzesień','Październik','Listopad','Grudzień'];
+
+// ---------- Narzędzia ----------
+const R=v=>(!v||isNaN(v))?0:Math.round(v);
+const fmt=n=>new Intl.NumberFormat('pl-PL',{maximumFractionDigits:0}).format(R(n))+' zł';
+const fmtS=n=>(n<0?'−':'')+new Intl.NumberFormat('pl-PL',{maximumFractionDigits:0}).format(Math.abs(R(n)))+' zł';
+const pct=n=>(Math.round(n*10)/10).toLocaleString('pl-PL')+'%';
+const dpl=iso=>{if(!iso)return'—';const[y,m,d]=String(iso).split('-');return d+'.'+m+'.'+y};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=> 'op'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const dzis=()=>new Date().toISOString().slice(0,10);
+const $=s=>document.querySelector(s);
+
+// ---------- Magazyn lokalny ----------
+const K_CFG='deineka_pwa_cfg', K_DANE='deineka_pwa_dane', K_OPS='deineka_pwa_ops';
+const ls={get(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null;}catch(e){return null;}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
+  del(k){try{localStorage.removeItem(k);}catch(e){}}};
+
+let CFG=ls.get(K_CFG);           // {url, token, device}
+let DB=ls.get(K_DANE);           // {orders, wplaty, wyplaty, faktury, wspolne}
+let OPS=ls.get(K_OPS)||[];       // kolejka: {id,type,payload,ts,err?}
+
+const zapiszDane=()=>ls.set(K_DANE,DB);
+const zapiszOps=()=>ls.set(K_OPS,OPS);
+
+// ---------- Synchronizacja ----------
+const SY={stan:'offline',ostatnia:null,busy:false};
+
+function ustawPigulke(){
+  const p=$('#pigulka'),t=$('#pigulkaTxt');if(!p)return;
+  const zle=OPS.filter(o=>o.err).length;
+  p.className='pigulka '+(SY.busy?'sync':(zle?'err':(navigator.onLine?(OPS.length?'sync':'ok'):'offline')));
+  t.textContent=SY.busy?'synchronizuję…':
+    zle?(zle+' błąd'+(zle===1?'':'y')):
+    !navigator.onLine?('offline'+(OPS.length?' · '+OPS.length+' w kolejce':'')):
+    OPS.length?(OPS.length+' w kolejce'):
+    'zsynchronizowano'+(SY.ostatnia?' '+new Date(SY.ostatnia).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}):'');
+}
+
+function ingest(s){
+  const t=x=>x||[];
+  return {
+    orders:t(s.orders).map(o=>({id:o.id,board:o.board,tabRow:o.tabRow,data:o.data,numer:String(o.numer),
+      klient:o.klient||'',adres:'',telefon:'',status:o.status||'',
+      kwota_meble:R(o.kwota_meble),kwota_umowy_raw:R(o.kwota_umowy_raw),doplata:R(o.doplata),
+      koszty:Object.assign({plyty:0,reklamacja_plyt:0,akcesoria:0,lakiery:0,reklamacja_lakierow:0,dodatkowe:0},o.koszty),
+      prow:Object.assign({technolog:0,produkcja:0,montazysty:0,projektant:0,logistyk:0,kierownik:0,sprzedawca:0},o.prow),
+      inne:R(o.inne),
+      osoby:Object.assign({technolog:'',produkcja:'',montazysty:'',projektant:'',logistyk:'',kierownik:'',sprzedawca:''},o.osoby),
+      wyklucz:Object.assign({technolog:false,produkcja:false,montazysty:false,projektant:false,logistyk:false,kierownik:false,sprzedawca:false,inne:false},o.wyklucz),
+      osoba_winna:o.osoba_winna||''})),
+    wplaty:t(s.wplaty).map(w=>({id:'srv:p:'+w.tabRow,tabRow:w.tabRow,orderId:w.orderId,data:w.data,
+      typ:w.typ,kwota:R(w.kwota),komentarz:w.komentarz||''})),
+    wyplaty:t(s.wyplaty).map(w=>({id:'srv:y:'+w.tabRow,tabRow:w.tabRow,orderId:w.orderId,data:w.data,
+      rola:w.rola,osoba:w.osoba||'',typ:w.typ,kwota:R(w.kwota),komentarz:w.komentarz||''})),
+    faktury:t(s.faktury).map(w=>({id:'srv:f:'+w.board+':'+w.tabRow,board:w.board,tabRow:w.tabRow,orderId:w.orderId,
+      data:w.data,dostawca:w.dostawca||'',kategoria:w.kategoria,kwota:R(w.kwota),nr:w.nr||'',komentarz:w.komentarz||''})),
+    wspolne:t(s.wspolne).map(w=>({id:'srv:k:'+w.tabRow,tabRow:w.tabRow,data:w.data,kategoria:w.kategoria,
+      opis:w.opis||'',typ:w.typ||'jednorazowe',kwota:R(w.kwota)}))
+  };
+}
+
+async function pobierzSnapshot(){
+  const r=await fetch(CFG.url+'?api=snapshot&token='+encodeURIComponent(CFG.token),{redirect:'follow'});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error==='auth'?'Zły token API':(j.error||'snapshot'));
+  DB=ingest(j.snapshot||{});
+  if(j.snapshot&&j.snapshot.osoby&&Object.keys(j.snapshot.osoby).length)OSOBY=Object.assign({},OSOBY_DOMYSLNE,j.snapshot.osoby);
+  OPS.forEach(applyLocal);      // nałóż niewysłane operacje na świeży stan
+  SY.ostatnia=Date.now();
+  zapiszDane();
+}
+
+async function wyslijOps(){
+  const doWyslania=OPS.filter(o=>!o.err).slice(0,25);
+  if(!doWyslania.length)return;
+  const r=await fetch(CFG.url,{method:'POST',redirect:'follow',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify({token:CFG.token,device:CFG.device,
+      ops:doWyslania.map(o=>({id:o.id,type:o.type,payload:o.payload}))})});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error==='auth'?'Zły token API':(j.error||'ops'));
+  (j.results||[]).forEach(res=>{
+    if(res.ok){OPS=OPS.filter(o=>o.id!==res.id);}
+    else{const o=OPS.find(x=>x.id===res.id);if(o)o.err=res.error||'błąd';}
+  });
+  zapiszOps();
+}
+
+async function synchronizuj(cicho){
+  if(!CFG||SY.busy)return;
+  if(!navigator.onLine){ustawPigulke();return;}
+  SY.busy=true;ustawPigulke();
+  try{
+    while(OPS.filter(o=>!o.err).length){const przed=OPS.length;await wyslijOps();if(OPS.length===przed)break;}
+    await pobierzSnapshot();
+  }catch(e){if(!cicho)console.error('sync:',e);}
+  SY.busy=false;ustawPigulke();
+  if(DB)render();
+}
+
+// ---------- Operacje (mutacje lokalnie + kolejka) ----------
+function applyLocal(op){
+  if(!DB)return;
+  const p=op.payload||{};
+  const zn=id=>DB.orders.find(o=>o.id===id);
+  switch(op.type){
+    case 'add_wplata':{DB.wplaty.push({id:'loc:'+op.id,tabRow:null,orderId:p.orderId,data:p.data,
+      typ:p.typ,kwota:R(p.kwota),komentarz:p.komentarz||''});break;}
+    case 'add_wyplata':{const kw=R(p.kwota);DB.wyplaty.push({id:'loc:'+op.id,tabRow:null,orderId:p.orderId,
+      data:p.data,rola:p.rola,osoba:p.osoba||'',typ:p.typ,kwota:p.typ==='kara'?-Math.abs(kw):Math.abs(kw),
+      komentarz:p.komentarz||''});break;}
+    case 'add_faktura':{DB.faktury.push({id:'loc:'+op.id,board:(p.orderId||'').split(':')[0],tabRow:null,
+      orderId:p.orderId,data:p.data,dostawca:p.dostawca,kategoria:p.kategoria,kwota:R(p.kwota),nr:p.nr||'',komentarz:''});
+      const o=zn(p.orderId);if(o)o.koszty[p.kategoria]=R(o.koszty[p.kategoria])+R(p.kwota);break;}
+    case 'add_koszt':{DB.wspolne.push({id:'loc:'+op.id,tabRow:null,data:p.data,kategoria:p.kategoria,
+      opis:p.opis||'',typ:p.typ||'jednorazowe',kwota:R(p.kwota)});break;}
+    case 'add_order':{if(zn(p.board+':'+p.numer))break;
+      DB.orders.push({id:p.board+':'+p.numer,board:p.board,tabRow:null,data:p.data,numer:String(p.numer),
+        klient:p.klient||'',adres:p.adres||'',telefon:'',status:'',
+        kwota_meble:R(p.kwota_meble),kwota_umowy_raw:R(p.kwota_umowy),doplata:0,
+        koszty:{plyty:0,reklamacja_plyt:0,akcesoria:0,lakiery:0,reklamacja_lakierow:0,dodatkowe:0},
+        prow:{technolog:0,produkcja:0,montazysty:0,projektant:0,logistyk:0,kierownik:0,sprzedawca:0},
+        inne:0,osoby:Object.assign({technolog:'',produkcja:'',montazysty:'',projektant:'',logistyk:'',
+          kierownik:'',sprzedawca:''},p.osoby),
+        wyklucz:{technolog:false,produkcja:false,montazysty:false,projektant:false,logistyk:false,
+          kierownik:false,sprzedawca:false,inne:false},osoba_winna:''});break;}
+    case 'update_order':{const o=zn(p.orderId);if(!o)break;
+      if(p.doplata!==undefined)o.doplata=R(p.doplata);
+      if(p.koszty)Object.keys(p.koszty).forEach(k=>o.koszty[k]=R(p.koszty[k]));
+      if(p.prow)Object.keys(p.prow).forEach(k=>o.prow[k]=R(p.prow[k]));
+      if(p.inne!==undefined)o.inne=R(p.inne);
+      if(p.osoby)Object.keys(p.osoby).forEach(k=>o.osoby[k]=p.osoby[k]);
+      if(p.wyklucz)Object.keys(p.wyklucz).forEach(k=>o.wyklucz[k]=!!p.wyklucz[k]);
+      if(p.osoba_winna!==undefined)o.osoba_winna=p.osoba_winna;break;}
+  }
+}
+
+function dispatch(type,payload){
+  const op={id:uid(),type,payload,ts:Date.now()};
+  applyLocal(op);
+  OPS.push(op);zapiszOps();zapiszDane();
+  render();ustawPigulke();
+  synchronizuj(true);
+}
+
+async function usunOnline(op){ // usuwanie tylko online, natychmiastowe
+  if(!navigator.onLine){alert('Usuwanie działa tylko online — spróbuj przy zasięgu.');return false;}
+  SY.busy=true;ustawPigulke();
+  try{
+    const r=await fetch(CFG.url,{method:'POST',redirect:'follow',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({token:CFG.token,device:CFG.device,ops:[{id:uid(),type:op.type,payload:op.payload}]})});
+    const j=await r.json();
+    const res=(j.results||[])[0];
+    if(!j.ok||!res||!res.ok){alert('Nie udało się usunąć: '+((res&&res.error)||j.error||'błąd'));}
+    await pobierzSnapshot();
+  }catch(e){alert('Błąd sieci przy usuwaniu.');}
+  SY.busy=false;ustawPigulke();render();
+  return true;
+}
+
+// ---------- Wyliczenia (port z Code.gs v6.1) ----------
+function pochodne(o){
+  const kw=o.koszty;
+  const materialy=R(kw.plyty)+R(kw.reklamacja_plyt)+R(kw.akcesoria)+R(kw.lakiery)+R(kw.reklamacja_lakierow)+R(kw.dodatkowe);
+  const meble=R(o.kwota_meble), raw=R(o.kwota_umowy_raw), dopl=R(o.doplata);
+  const umowa=(raw>0?raw:R(meble*1.10))+dopl;
+
+  const wyp={},kary={};ROLE_ALL.forEach(r=>{wyp[r]=0;kary[r]=0;});
+  DB.wyplaty.filter(w=>w.orderId===o.id).forEach(w=>{
+    const r=ROLE_ALL.includes(w.rola)?w.rola:'inne';
+    if(w.typ==='kara')kary[r]+=Math.abs(R(w.kwota));else wyp[r]+=R(w.kwota);
+  });
+
+  const sug={},ef={},prakt={};
+  ROLE.forEach(r=>{
+    sug[r]=Math.round(meble*RATES[r]);
+    ef[r]=o.wyklucz[r]?0:Math.max(R(o.prow[r]),wyp[r],sug[r]);
+    prakt[r]=o.wyklucz[r]?0:(wyp[r]>0?wyp[r]:sug[r]);
+  });
+  const inne=R(o.inne);
+  const ef_inne=o.wyklucz.inne?0:inne;
+  const prakt_inne=o.wyklucz.inne?0:(wyp.inne>0?wyp.inne:inne);
+
+  const prac_surowe=ROLE.reduce((s,r)=>s+R(o.prow[r]),0)+inne;
+  const prac_ef=ROLE.reduce((s,r)=>s+ef[r],0)+ef_inne;
+  const prac_prakt=ROLE.reduce((s,r)=>s+prakt[r],0)+prakt_inne;
+  const kary_suma=ROLE_ALL.reduce((s,r)=>s+kary[r],0);
+  const wyp_suma=ROLE_ALL.reduce((s,r)=>s+wyp[r],0);
+
+  const otrzymane=DB.wplaty.filter(w=>w.orderId===o.id).reduce((s,w)=>s+R(w.kwota),0);
+  const pozostaje=umowa-otrzymane;
+  let wstat='niezaplacone';
+  if(umowa===0)wstat='brak';else if(otrzymane>umowa)wstat='nadplata';
+  else if(otrzymane>=umowa)wstat='zaplacone';else if(otrzymane>0)wstat='czesciowo';
+
+  const zysk_ef=umowa-materialy-prac_ef;
+  const zysk_prakt=R(otrzymane-materialy-prac_prakt);
+
+  let komplet=2;
+  if(meble>0){const any=kw.plyty>0||kw.akcesoria>0||kw.lakiery>0||kw.dodatkowe>0;
+    komplet=!any?0:(!(kw.plyty>0&&kw.akcesoria>0)?1:2);}
+
+  const prow_pozostaje=prac_surowe-kary_suma-wyp_suma;
+  const d=new Date(o.data+'T12:00:00');
+
+  return {umowa,materialy,sug,ef,ef_inne,wyp,kary,prakt,
+    prac_surowe,prac_ef,prac_prakt,kary_suma,wyp_suma,prow_pozostaje,
+    otrzymane,pozostaje,wstat,zysk_ef,zysk_prakt,
+    marza_ef:umowa>0?zysk_ef/umowa*100:0,komplet,
+    rok:d.getFullYear(),mies:d.getMonth()+1};
+}
+
+function zamowieniaOkres(){
+  return DB.orders.map(o=>({o,c:pochodne(o)}))
+    .filter(x=>(F.rynek==='BOTH'||x.o.board===F.rynek)&&x.c.rok===F.rok&&(F.mies===0||x.c.mies===F.mies))
+    .sort((a,b)=>String(b.o.data).localeCompare(String(a.o.data)));
+}
+function wOkresie(iso){if(!iso)return false;const d=new Date(iso+'T12:00:00');
+  return d.getFullYear()===F.rok&&(F.mies===0||d.getMonth()+1===F.mies);}
+
+// ---------- Stan UI ----------
+const F={rok:new Date().getFullYear(),mies:0,rynek:'BOTH',tab:'pulpit',rolaZespol:'montazysty'};
+
+// ---------- Render: wspólne kawałki ----------
+function znStat(s){const t={zaplacone:'zapłacone',czesciowo:'częściowo',niezaplacone:'niezapłacone',nadplata:'nadpłata',brak:'—'};
+  return '<span class="zn '+s+'">'+t[s]+'</span>';}
+function znBoard(b){return '<span class="zn '+String(b).toLowerCase()+'">'+b+'</span>';}
+function karta(et,w,p,kl){return '<div class="karta"><div class="et">'+et+'</div><div class="w '+(kl||'')+'">'+w+'</div>'+(p?'<div class="p">'+p+'</div>':'')+'</div>';}
+
+// ---------- PULPIT ----------
+function rPulpit(){
+  const zam=zamowieniaOkres();
+  const obrot=zam.reduce((s,x)=>s+x.c.umowa,0);
+  const mat=zam.reduce((s,x)=>s+x.c.materialy,0);
+  const prow=zam.reduce((s,x)=>s+x.c.prac_ef,0);
+  const zysk=zam.reduce((s,x)=>s+x.c.zysk_ef,0);
+  const wsp=DB.wspolne.filter(w=>wOkresie(w.data)&&(F.rynek==='BOTH'));
+  const wspS=wsp.reduce((s,w)=>s+R(w.kwota),0);
+  const prawdziwy=zysk-wspS;
+  const zyskPrakt=zam.reduce((s,x)=>s+x.c.zysk_prakt,0)-wspS;
+  let nal=0,nalN=0;DB.orders.forEach(o=>{const c=pochodne(o);if(c.pozostaje>0){nal+=c.pozostaje;nalN++;}});
+
+  const okres=(F.mies===0?'cały rok ':MIES[F.mies-1]+' ')+F.rok;
+  let h='<div class="kpi">'
+    +karta('Obrót · '+esc(okres),fmt(obrot),zam.length+' zamówień · PL '+zam.filter(x=>x.o.board==='PL').length+' / EU '+zam.filter(x=>x.o.board==='EU').length)
+    +karta('Materiały',fmt(mat),obrot>0?pct(mat/obrot*100)+' obrotu':'')
+    +karta('Prowizje (efektywne)',fmt(prow),'MAX(naliczone, wypłacone, sugerowane)')
+    +karta('Koszty wspólne',fmt(wspS),F.rynek==='BOTH'?'':'tylko widok PL+EU')
+    +karta('Prawdziwy zysk',fmtS(prawdziwy),'marża '+pct(obrot>0?prawdziwy/obrot*100:0)+' · wg wpłat: '+fmtS(zyskPrakt),prawdziwy>=0?'plus':'minus')
+    +karta('Należności klientów',fmt(nal),nalN+' niezapłaconych · wszystkie okresy',nal>0?'minus':'plus')
+    +'</div>';
+
+  h+='<h2>Zamówienia</h2><div class="przewin"><table><thead><tr>'
+    +'<th>Data</th><th>Numer</th><th>Klient</th><th></th><th class="kw">Umowa</th><th class="kw">Materiały</th>'
+    +'<th class="kw">Prowizje ef.</th><th class="kw">Zysk ef.</th><th class="kw">Marża</th><th>Wpłata</th><th></th></tr></thead><tbody>';
+  if(!zam.length)h+='<tr><td colspan="11" class="pusto">Brak zamówień w tym okresie</td></tr>';
+  zam.forEach(x=>{const{o,c}=x;
+    h+='<tr class="klik" data-id="'+o.id+'"><td>'+dpl(o.data)+'</td><td><b>'+esc(o.numer)+'</b></td>'
+      +'<td>'+esc(o.klient)+'</td><td>'+znBoard(o.board)+'</td>'
+      +'<td class="kw">'+fmt(c.umowa)+'</td><td class="kw">'+fmt(c.materialy)+'</td>'
+      +'<td class="kw">'+fmt(c.prac_ef)+'</td><td class="kw '+(c.zysk_ef<0?'minus':'')+'">'+fmtS(c.zysk_ef)+'</td>'
+      +'<td class="kw">'+pct(c.marza_ef)+'</td><td>'+znStat(c.wstat)+'</td>'
+      +'<td><span class="kropka k'+c.komplet+'" title="kompletność kosztów"></span></td></tr>';
+  });
+  h+='</tbody></table></div><p class="hint" style="margin-top:6px">● zielona kropka — koszty kompletne, żółta — częściowe, czerwona — brak. Kliknij wiersz, żeby otworzyć zamówienie.</p>';
+  return h;
+}
+
+// ---------- WPŁATY ----------
+function rWplaty(){
+  const zam=zamowieniaOkres();
+  const lista=DB.wplaty.filter(w=>wOkresie(w.data)).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const suma=lista.reduce((s,w)=>s+R(w.kwota),0);
+  const niez=zam.filter(x=>x.c.pozostaje>0).sort((a,b)=>b.c.pozostaje-a.c.pozostaje);
+  const nal=niez.reduce((s,x)=>s+x.c.pozostaje,0);
+
+  let h='<div class="kpi">'
+    +karta('Otrzymane w okresie',fmt(suma),lista.length+' wpłat')
+    +karta('Kwota umów w okresie',fmt(zam.reduce((s,x)=>s+x.c.umowa,0)),'')
+    +karta('Niezapłacone (okres)',fmt(nal),niez.length+' zamówień',nal>0?'minus':'plus')
+    +'</div>';
+
+  h+='<h2>Do zapłaty</h2><div class="przewin"><table><thead><tr><th>Numer</th><th>Klient</th><th></th>'
+    +'<th class="kw">Umowa</th><th class="kw">Otrzymane</th><th class="kw">Pozostaje</th><th>Status</th></tr></thead><tbody>';
+  if(!niez.length)h+='<tr><td colspan="7" class="pusto">Wszystko zapłacone w tym okresie 🎉</td></tr>';
+  niez.forEach(x=>{h+='<tr class="klik" data-id="'+x.o.id+'"><td><b>'+esc(x.o.numer)+'</b></td><td>'+esc(x.o.klient)+'</td>'
+    +'<td>'+znBoard(x.o.board)+'</td><td class="kw">'+fmt(x.c.umowa)+'</td><td class="kw">'+fmt(x.c.otrzymane)+'</td>'
+    +'<td class="kw minus">'+fmt(x.c.pozostaje)+'</td><td>'+znStat(x.c.wstat)+'</td></tr>';});
+  h+='</tbody></table></div>';
+
+  h+='<h2>Wszystkie wpłaty w okresie</h2><div class="przewin"><table><thead><tr><th>Data</th><th>Zamówienie</th>'
+    +'<th>Klient</th><th>Typ</th><th class="kw">Kwota</th><th>Komentarz</th><th></th></tr></thead><tbody>';
+  if(!lista.length)h+='<tr><td colspan="7" class="pusto">Brak wpłat w tym okresie</td></tr>';
+  lista.forEach(w=>{const o=DB.orders.find(x=>x.id===w.orderId);
+    h+='<tr><td>'+dpl(w.data)+'</td><td><b>'+esc(o?o.numer:'?')+'</b></td><td>'+esc(o?o.klient:'')+'</td>'
+    +'<td>'+esc(w.typ)+'</td><td class="kw plus">'+fmt(w.kwota)+'</td><td class="hint">'+esc(w.komentarz)+'</td>'
+    +'<td>'+(w.tabRow?'<button class="btn maly strata" data-del-wplata="'+w.id+'">usuń</button>':'<span class="hint">czeka na sync</span>')+'</td></tr>';});
+  h+='</tbody></table></div>';
+  return h;
+}
+
+// ---------- WYPŁATY ----------
+function rWyplaty(){
+  const zam=zamowieniaOkres();
+  const lista=DB.wyplaty.filter(w=>wOkresie(w.data)).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const suma=lista.reduce((s,w)=>s+R(w.kwota),0);
+  const kary=lista.filter(w=>w.typ==='kara').reduce((s,w)=>s+Math.abs(R(w.kwota)),0);
+  const nier=zam.filter(x=>x.c.prow_pozostaje>0).sort((a,b)=>b.c.prow_pozostaje-a.c.prow_pozostaje);
+  const nierS=nier.reduce((s,x)=>s+x.c.prow_pozostaje,0);
+  const perRola={};ROLE_ALL.forEach(r=>perRola[r]=0);
+  lista.forEach(w=>{const r=ROLE_ALL.includes(w.rola)?w.rola:'inne';perRola[r]+=R(w.kwota);});
+
+  let h='<div class="kpi">'
+    +karta('Wypłacono w okresie',fmt(suma),lista.length+' operacji (kary ujemne)')
+    +karta('Kary w okresie',fmt(kary),'koszt błędów',kary>0?'minus':'')
+    +karta('Naliczone (okres)',fmt(zam.reduce((s,x)=>s+x.c.prac_surowe,0)),'prowizje z zamówień okresu')
+    +karta('Do rozliczenia',fmt(nierS),nier.length+' zamówień · naliczone − kary − wypłacone',nierS>0?'minus':'plus')
+    +'</div>';
+
+  h+='<div class="chipy" style="margin-top:10px">'+ROLE_ALL.map(r=>'<span class="chip">'+ROLA_NAZWA[r]+': <b>'+fmt(perRola[r])+'</b></span>').join('')+'</div>';
+
+  h+='<h2>Nierozliczone prowizje</h2><div class="przewin"><table><thead><tr><th>Numer</th><th>Klient</th><th></th>'
+    +'<th class="kw">Naliczone</th><th class="kw">Kary</th><th class="kw">Wypłacone</th><th class="kw">Pozostaje</th></tr></thead><tbody>';
+  if(!nier.length)h+='<tr><td colspan="7" class="pusto">Wszystkie prowizje rozliczone</td></tr>';
+  nier.forEach(x=>{h+='<tr class="klik" data-id="'+x.o.id+'"><td><b>'+esc(x.o.numer)+'</b></td><td>'+esc(x.o.klient)+'</td>'
+    +'<td>'+znBoard(x.o.board)+'</td><td class="kw">'+fmt(x.c.prac_surowe)+'</td><td class="kw minus">'+fmt(x.c.kary_suma)+'</td>'
+    +'<td class="kw">'+fmt(x.c.wyp_suma)+'</td><td class="kw minus"><b>'+fmt(x.c.prow_pozostaje)+'</b></td></tr>';});
+  h+='</tbody></table></div>';
+
+  h+='<h2>Wszystkie wypłaty w okresie</h2><div class="przewin"><table><thead><tr><th>Data</th><th>Zamówienie</th>'
+    +'<th>Rola</th><th>Osoba</th><th>Typ</th><th class="kw">Kwota</th><th>Komentarz</th><th></th></tr></thead><tbody>';
+  if(!lista.length)h+='<tr><td colspan="8" class="pusto">Brak wypłat w tym okresie</td></tr>';
+  lista.forEach(w=>{const o=DB.orders.find(x=>x.id===w.orderId);
+    h+='<tr><td>'+dpl(w.data)+'</td><td><b>'+esc(o?o.numer:'?')+'</b></td><td>'+(ROLA_NAZWA[w.rola]||esc(w.rola))+'</td>'
+    +'<td>'+esc(w.osoba||'—')+'</td><td>'+(w.typ==='kara'?'<span class="zn niezaplacone">kara</span>':esc(w.typ))+'</td>'
+    +'<td class="kw '+(w.kwota<0?'minus':'')+'">'+fmtS(w.kwota)+'</td><td class="hint">'+esc(w.komentarz)+'</td>'
+    +'<td>'+(w.tabRow?'<button class="btn maly strata" data-del-wyplata="'+w.id+'">usuń</button>':'<span class="hint">czeka na sync</span>')+'</td></tr>';});
+  h+='</tbody></table></div>';
+  return h;
+}
+
+// ---------- KOSZTY WSPÓLNE ----------
+function rWspolne(){
+  const lista=DB.wspolne.filter(w=>wOkresie(w.data)).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const suma=lista.reduce((s,w)=>s+R(w.kwota),0);
+  const kat={};KAT_WSPOLNE.forEach(k=>kat[k]=0);lista.forEach(w=>{kat[w.kategoria]=(kat[w.kategoria]||0)+R(w.kwota);});
+
+  let h='<div class="kpi">'+karta('Koszty wspólne · okres',fmt(suma),lista.length+' pozycji')
+    +KAT_WSPOLNE.map(k=>karta(k,fmt(kat[k]||0),'')).join('')+'</div>';
+
+  h+='<h2>Dodaj koszt</h2><form class="forma" id="fWspolny">'
+    +'<div class="pole"><label>Data</label><input type="date" name="data" value="'+dzis()+'" required></div>'
+    +'<div class="pole"><label>Kategoria</label><select name="kategoria">'+KAT_WSPOLNE.map(k=>'<option>'+k+'</option>').join('')+'</select></div>'
+    +'<div class="pole"><label>Opis</label><input name="opis" placeholder="np. czynsz hali" required></div>'
+    +'<div class="pole"><label>Kwota</label><input class="kw" type="number" name="kwota" min="0" step="1" required></div>'
+    +'<div class="akcje"><button class="btn zysk" type="submit">Dodaj koszt</button></div></form>';
+
+  h+='<h2>Lista</h2><div class="przewin"><table><thead><tr><th>Data</th><th>Kategoria</th><th>Opis</th>'
+    +'<th class="kw">Kwota</th><th></th></tr></thead><tbody>';
+  if(!lista.length)h+='<tr><td colspan="5" class="pusto">Brak kosztów w tym okresie</td></tr>';
+  lista.forEach(w=>{h+='<tr><td>'+dpl(w.data)+'</td><td>'+esc(w.kategoria)+'</td><td>'+esc(w.opis)+'</td>'
+    +'<td class="kw">'+fmt(w.kwota)+'</td><td>'+(w.tabRow?'<button class="btn maly strata" data-del-wspolny="'+w.id+'">usuń</button>':'<span class="hint">czeka na sync</span>')+'</td></tr>';});
+  h+='</tbody></table></div>';
+  return h;
+}
+
+// ---------- STATYSTYKA ----------
+function rStat(){
+  const rows=[];const razem={n:0,obrot:0,koszty:0,wsp:0,zysk:0};
+  const wszystkie=DB.orders.map(o=>({o,c:pochodne(o)})).filter(x=>x.c.rok===F.rok&&(F.rynek==='BOTH'||x.o.board===F.rynek));
+  for(let m=1;m<=12;m++){
+    const zam=wszystkie.filter(x=>x.c.mies===m);
+    const wsp=F.rynek==='BOTH'?DB.wspolne.filter(w=>{if(!w.data)return false;const d=new Date(w.data+'T12:00:00');
+      return d.getFullYear()===F.rok&&d.getMonth()+1===m;}).reduce((s,w)=>s+R(w.kwota),0):0;
+    const obrot=zam.reduce((s,x)=>s+x.c.umowa,0);
+    const koszty=zam.reduce((s,x)=>s+x.c.materialy+x.c.prac_ef,0);
+    const zysk=zam.reduce((s,x)=>s+x.c.zysk_ef,0)-wsp;
+    rows.push({m,n:zam.length,obrot,koszty,wsp,zysk,marza:obrot>0?zysk/obrot*100:0});
+    razem.n+=zam.length;razem.obrot+=obrot;razem.koszty+=koszty;razem.wsp+=wsp;razem.zysk+=zysk;
+  }
+  const stale=DB.wspolne.filter(w=>w.data&&new Date(w.data+'T12:00:00').getFullYear()===F.rok&&w.kategoria==='Stałe firmowe')
+    .reduce((s,w)=>s+R(w.kwota),0);
+  const aktywne=Math.max(1,rows.filter(r=>r.obrot>0).length);
+  const marzaR=razem.obrot>0?razem.zysk/razem.obrot*100:0;
+  const staleSr=Math.round(stale/aktywne);
+  const prog=marzaR>0?Math.round(staleSr/(marzaR/100)):0;
+
+  let h='<div class="kpi">'
+    +karta('Obrót '+F.rok,fmt(razem.obrot),razem.n+' zamówień')
+    +karta('Prawdziwy zysk',fmtS(razem.zysk),'marża '+pct(marzaR),razem.zysk>=0?'plus':'minus')
+    +karta('Śr. koszty stałe / mies.',fmt(staleSr),aktywne+' aktywnych mies.')
+    +karta('Próg rentowności',fmt(prog),'obrót mies. pokrywający koszty stałe','')
+    +'</div>';
+
+  const max=Math.max(1,...rows.map(r=>r.obrot));
+  h+='<h2>Obrót miesięcznie</h2><div class="slupki">'+rows.map(r=>
+    '<div class="slupek" title="'+MIES[r.m-1]+': '+fmt(r.obrot)+'"><i style="height:'+Math.round(r.obrot/max*100)+'%"></i><b>'+MIES[r.m-1].slice(0,3)+'</b></div>').join('')+'</div>';
+
+  h+='<h2>Miesiące</h2><div class="przewin"><table><thead><tr><th>Miesiąc</th><th class="kw">Zam.</th>'
+    +'<th class="kw">Obrót</th><th class="kw">Koszty zam.</th><th class="kw">Wspólne</th><th class="kw">Prawdziwy zysk</th><th class="kw">Marża</th></tr></thead><tbody>';
+  rows.forEach(r=>{if(!r.n&&!r.wsp)return;
+    h+='<tr><td>'+MIES[r.m-1]+'</td><td class="kw">'+r.n+'</td><td class="kw">'+fmt(r.obrot)+'</td>'
+    +'<td class="kw">'+fmt(r.koszty)+'</td><td class="kw">'+fmt(r.wsp)+'</td>'
+    +'<td class="kw '+(r.zysk<0?'minus':'plus')+'">'+fmtS(r.zysk)+'</td><td class="kw">'+pct(r.marza)+'</td></tr>';});
+  h+='<tr class="suma"><td>RAZEM</td><td class="kw">'+razem.n+'</td><td class="kw">'+fmt(razem.obrot)+'</td>'
+    +'<td class="kw">'+fmt(razem.koszty)+'</td><td class="kw">'+fmt(razem.wsp)+'</td>'
+    +'<td class="kw '+(razem.zysk<0?'minus':'plus')+'">'+fmtS(razem.zysk)+'</td><td class="kw">'+pct(marzaR)+'</td></tr>';
+  h+='</tbody></table></div>';
+  return h;
+}
+
+// ---------- ZESPÓŁ ----------
+function rZespol(){
+  const rola=F.rolaZespol,rate=RATES[rola]||0;
+  const wszystkie=DB.orders.map(o=>({o,c:pochodne(o)})).filter(x=>x.c.rok===F.rok&&(F.rynek==='BOTH'||x.o.board===F.rynek));
+  const agg={};
+  wszystkie.forEach(x=>{const n=(x.o.osoby[rola]||'').trim();if(!n)return;
+    if(!agg[n])agg[n]={osoba:n,zam:0,obrot:0,zysk:0,wypr:0,wypl:0,kary:0,problemy:{}};
+    agg[n].zam++;agg[n].obrot+=x.c.umowa;agg[n].zysk+=x.c.zysk_ef;agg[n].wypr+=rate*x.c.umowa;});
+  DB.wyplaty.forEach(w=>{if(!w.data)return;const d=new Date(w.data+'T12:00:00');if(d.getFullYear()!==F.rok)return;
+    const n=(w.osoba||'').trim();if(!n||!agg[n])return;
+    agg[n].wypl+=R(w.kwota);
+    if(w.typ==='kara'){agg[n].kary+=Math.abs(R(w.kwota));agg[n].problemy[w.orderId||w.id]=true;}});
+
+  const rows=Object.values(agg).sort((a,b)=>b.obrot-a.obrot);
+  let h='<h2 style="margin-top:4px">Statystyka per osoba · '+F.rok+'</h2>'
+    +'<div class="chipy" style="margin-bottom:12px" id="chipyRola">'
+    +ROLE.map(r=>'<button class="chip'+(r===rola?' on':'')+'" data-rola="'+r+'">'+ROLA_NAZWA[r]+' '+Math.round(RATES[r]*100)+'%</button>').join('')+'</div>';
+
+  h+='<div class="przewin"><table><thead><tr><th>Osoba</th><th class="kw">Zam.</th><th class="kw">Obrót</th>'
+    +'<th class="kw">Marża ef.</th><th class="kw">Wypracował</th><th class="kw">Wypłacono*</th><th class="kw">Do dopłaty</th>'
+    +'<th class="kw">Kary</th><th class="kw">Problemy</th></tr></thead><tbody>';
+  if(!rows.length)h+='<tr><td colspan="9" class="pusto">Brak zamówień z przypisaną osobą w tej roli</td></tr>';
+  rows.forEach(r=>{const dopl=r.wypr-r.wypl;
+    h+='<tr><td><b>'+esc(r.osoba)+'</b></td><td class="kw">'+r.zam+'</td><td class="kw">'+fmt(r.obrot)+'</td>'
+    +'<td class="kw">'+pct(r.obrot>0?r.zysk/r.obrot*100:0)+'</td><td class="kw">'+fmt(r.wypr)+'</td>'
+    +'<td class="kw">'+fmt(r.wypl)+'</td><td class="kw '+(dopl>0?'minus':'plus')+'">'+fmtS(dopl)+'</td>'
+    +'<td class="kw '+(r.kary>0?'minus':'')+'">'+fmt(r.kary)+'</td><td class="kw">'+Object.keys(r.problemy).length+'</td></tr>';});
+  h+='</tbody></table></div><p class="hint" style="margin-top:6px">Wypracował = stawka roli × obrót przypisanych zamówień. '
+    +'*Wypłacono — wszystkie wypłaty tej osoby w roku (łącznie z karami). Problemy = zamówienia z karą.</p>';
+  return h;
+}
+
+// ---------- MODAL ZAMÓWIENIA ----------
+let modId=null;
+function otworzZam(id){modId=id;rysujModal();const d=$('#modZam');if(!d.open)d.showModal();}
+
+function rysujModal(){
+  const o=DB.orders.find(x=>x.id===modId);if(!o)return;
+  const c=pochodne(o);
+  const wpl=DB.wplaty.filter(w=>w.orderId===o.id).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const wyp=DB.wyplaty.filter(w=>w.orderId===o.id).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const fak=DB.faktury.filter(w=>w.orderId===o.id).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+
+  const kosztPola=[['plyty','Płyty'],['reklamacja_plyt','Reklam. płyt'],['akcesoria','Akcesoria'],
+    ['lakiery','Lakiery'],['reklamacja_lakierow','Reklam. lakierów'],['dodatkowe','Dodatkowe']];
+
+  let h='<div class="mod-glowa"><h3>'+esc(o.numer)+' · '+esc(o.klient)+'</h3>'+znBoard(o.board)
+    +znStat(c.wstat)+'<button class="x" data-zamknij aria-label="Zamknij">✕</button></div><div class="mod-cialo">';
+
+  h+='<div class="sekcja"><div class="wiersz-info"><span>Data: <b>'+dpl(o.data)+'</b></span>'
+    +'<span>Meble: <b>'+fmt(o.kwota_meble)+'</b></span>'
+    +'<span>Umowa: <b>'+fmt(c.umowa)+'</b>'+(o.kwota_umowy_raw>0?'':' <span class="hint">(meble ×1,10)</span>')+'</span>'
+    +'<span>Dopłata do umowy: <input type="number" class="kw" id="inDoplata" value="'+R(o.doplata)+'" step="1" '
+    +'style="width:90px;border:1px solid var(--fornir-d);border-radius:5px;padding:3px 6px;text-align:right;font-family:var(--mono)"></span>'
+    +'</div></div>';
+
+  h+='<div class="sekcja"><h4>Koszty materiałów · razem '+fmt(c.materialy)+'</h4><div class="przewin"><table class="mini"><tbody><tr>';
+  kosztPola.forEach(k=>{h+='<td><div class="pole"><label>'+k[1]+'</label>'
+    +'<input type="number" min="0" step="1" data-koszt="'+k[0]+'" value="'+R(o.koszty[k[0]])+'"></div></td>';});
+  h+='</tr></tbody></table></div><p class="hint">Faktury poniżej dopisują się do tych pól automatycznie.</p></div>';
+
+  h+='<div class="sekcja"><h4>Prowizje</h4><div class="przewin"><table class="mini"><thead><tr>'
+    +'<th>Rola</th><th class="kw">Naliczone</th><th class="kw">Sugerowane</th><th class="kw">Wypłacono</th>'
+    +'<th class="kw">Efektywne</th><th>Osoba</th><th>Wyklucz</th></tr></thead><tbody>';
+  ROLE.forEach(r=>{
+    h+='<tr><td>'+ROLA_NAZWA[r]+' <span class="hint">'+Math.round(RATES[r]*100)+'%</span></td>'
+    +'<td class="kw"><input type="number" min="0" step="1" data-prow="'+r+'" value="'+R(o.prow[r])+'"></td>'
+    +'<td class="kw"><button class="btn maly" data-sug="'+r+'" title="wstaw sugerowane">'+fmt(c.sug[r])+'</button></td>'
+    +'<td class="kw">'+fmt(c.wyp[r])+(c.kary[r]?' <span class="minus">(kara '+fmt(c.kary[r])+')</span>':'')+'</td>'
+    +'<td class="kw"><b>'+fmt(c.ef[r])+'</b></td>'
+    +'<td><select data-osoba="'+r+'"><option value="">—</option>'
+    +(OSOBY[r]||[]).map(n=>'<option'+(o.osoby[r]===n?' selected':'')+'>'+esc(n)+'</option>').join('')
+    +(o.osoby[r]&&!(OSOBY[r]||[]).includes(o.osoby[r])?'<option selected>'+esc(o.osoby[r])+'</option>':'')
+    +'</select></td>'
+    +'<td style="text-align:center"><input type="checkbox" data-wyklucz="'+r+'"'+(o.wyklucz[r]?' checked':'')+'></td></tr>';
+  });
+  h+='<tr><td>Inne <span class="hint">(pośrednik itp.)</span></td>'
+    +'<td class="kw"><input type="number" min="0" step="1" data-inne value="'+R(o.inne)+'"></td>'
+    +'<td class="kw hint">—</td><td class="kw">'+fmt(c.wyp.inne)+'</td><td class="kw"><b>'+fmt(c.ef_inne)+'</b></td><td></td>'
+    +'<td style="text-align:center"><input type="checkbox" data-wyklucz="inne"'+(o.wyklucz.inne?' checked':'')+'></td></tr>';
+  h+='</tbody></table></div>'
+    +'<div class="podsuma" style="margin-top:8px"><span>Prowizje efektywne: <b>'+fmt(c.prac_ef)+'</b></span>'
+    +'<span>Zysk netto ef.: <b class="'+(c.zysk_ef<0?'minus':'plus')+'">'+fmtS(c.zysk_ef)+'</b></span>'
+    +'<span>Marża: <b>'+pct(c.marza_ef)+'</b></span>'
+    +'<span>Zysk wg wpłat: <b class="'+(c.zysk_prakt<0?'minus':'plus')+'">'+fmtS(c.zysk_prakt)+'</b></span></div></div>';
+
+  h+='<div class="sekcja"><h4>Wpłaty klienta · '+fmt(c.otrzymane)+' / '+fmt(c.umowa)
+    +(c.pozostaje>0?' · <span class="minus">pozostaje '+fmt(c.pozostaje)+'</span>':'')+'</h4>';
+  h+='<form class="forma" data-add-wplata style="margin-bottom:8px">'
+    +'<div class="pole"><label>Data</label><input type="date" name="data" value="'+dzis()+'"></div>'
+    +'<div class="pole"><label>Typ</label><select name="typ">'+TYPY_WPLAT.map(t=>'<option>'+t+'</option>').join('')+'</select></div>'
+    +'<div class="pole"><label>Kwota</label><input class="kw" type="number" name="kwota" min="1" step="1" required></div>'
+    +'<div class="pole"><label>Komentarz</label><input name="komentarz"></div>'
+    +'<div class="akcje"><button class="btn zysk" type="submit">＋ Wpłata</button></div></form>';
+  if(wpl.length){h+='<div class="przewin"><table class="mini"><tbody>';
+    wpl.forEach(w=>{h+='<tr><td>'+dpl(w.data)+'</td><td>'+esc(w.typ)+'</td><td class="kw plus">'+fmt(w.kwota)+'</td>'
+      +'<td class="hint">'+esc(w.komentarz)+'</td><td>'+(w.tabRow?'<button class="btn maly strata" data-del-wplata="'+w.id+'">usuń</button>':'<span class="hint">sync…</span>')+'</td></tr>';});
+    h+='</tbody></table></div>';}
+  h+='</div>';
+
+  h+='<div class="sekcja"><h4>Wypłaty pracowników · wypłacono '+fmt(c.wyp_suma)
+    +(c.kary_suma?' · <span class="minus">kary '+fmt(c.kary_suma)+'</span>':'')
+    +(c.prow_pozostaje>0?' · <span class="minus">do rozliczenia '+fmt(c.prow_pozostaje)+'</span>':'')+'</h4>';
+  h+='<form class="forma" data-add-wyplata style="margin-bottom:8px">'
+    +'<div class="pole"><label>Data</label><input type="date" name="data" value="'+dzis()+'"></div>'
+    +'<div class="pole"><label>Rola</label><select name="rola" id="selRolaWyp">'+ROLE_ALL.map(t=>'<option value="'+t+'">'+ROLA_NAZWA[t]+'</option>').join('')+'</select></div>'
+    +'<div class="pole"><label>Osoba</label><select name="osoba" id="selOsobaWyp"></select></div>'
+    +'<div class="pole"><label>Typ</label><select name="typ">'+TYPY_WYPLAT.map(t=>'<option>'+t+'</option>').join('')+'</select></div>'
+    +'<div class="pole"><label>Kwota</label><input class="kw" type="number" name="kwota" min="1" step="1" required></div>'
+    +'<div class="pole"><label>Komentarz</label><input name="komentarz"></div>'
+    +'<div class="akcje"><button class="btn zysk" type="submit">＋ Wypłata</button></div></form>'
+    +'<p class="hint" style="margin:-2px 0 8px">Typ „kara" zapisze kwotę jako ujemną — zmniejsza rozliczenie i liczy się jako koszt błędu osoby.</p>';
+  if(wyp.length){h+='<div class="przewin"><table class="mini"><tbody>';
+    wyp.forEach(w=>{h+='<tr><td>'+dpl(w.data)+'</td><td>'+(ROLA_NAZWA[w.rola]||esc(w.rola))+'</td><td>'+esc(w.osoba||'—')+'</td>'
+      +'<td>'+(w.typ==='kara'?'<span class="zn niezaplacone">kara</span>':esc(w.typ))+'</td>'
+      +'<td class="kw '+(w.kwota<0?'minus':'')+'">'+fmtS(w.kwota)+'</td><td class="hint">'+esc(w.komentarz)+'</td>'
+      +'<td>'+(w.tabRow?'<button class="btn maly strata" data-del-wyplata="'+w.id+'">usuń</button>':'<span class="hint">sync…</span>')+'</td></tr>';});
+    h+='</tbody></table></div>';}
+  h+='</div>';
+
+  h+='<div class="sekcja"><h4>Faktury kosztowe</h4>'
+    +'<form class="forma" data-add-faktura style="margin-bottom:8px">'
+    +'<div class="pole"><label>Data</label><input type="date" name="data" value="'+dzis()+'"></div>'
+    +'<div class="pole"><label>Dostawca</label><select name="dostawca">'+DOSTAWCY.map(t=>'<option>'+t+'</option>').join('')+'</select></div>'
+    +'<div class="pole"><label>Kategoria</label><select name="kategoria">'
+    +Object.entries(KAT_FAKTUR).map(e=>'<option value="'+e[0]+'">'+e[1]+'</option>').join('')+'</select></div>'
+    +'<div class="pole"><label>Kwota</label><input class="kw" type="number" name="kwota" min="1" step="1" required></div>'
+    +'<div class="pole"><label>Nr faktury</label><input name="nr"></div>'
+    +'<div class="akcje"><button class="btn zysk" type="submit">＋ Faktura</button></div></form>';
+  if(fak.length){h+='<div class="przewin"><table class="mini"><tbody>';
+    fak.forEach(w=>{h+='<tr><td>'+dpl(w.data)+'</td><td>'+esc(w.dostawca)+'</td><td>'+(KAT_FAKTUR[w.kategoria]||esc(w.kategoria))+'</td>'
+      +'<td class="kw">'+fmt(w.kwota)+'</td><td class="hint">'+esc(w.nr)+'</td>'
+      +'<td>'+(w.tabRow?'<button class="btn maly strata" data-del-faktura="'+w.id+'">usuń</button>':'<span class="hint">sync…</span>')+'</td></tr>';});
+    h+='</tbody></table></div>';}
+  h+='<p class="hint">Dodanie faktury dopisuje kwotę do odpowiedniej kolumny kosztów; usunięcie — odejmuje. Usuwanie działa tylko online.</p></div>';
+
+  h+='<div class="stopka-mod">'
+    +'<button class="btn cichy" style="color:var(--orzech);border-color:var(--fornir-d)" data-zamknij>Zamknij</button>'
+    +'<button class="btn zysk" data-zapisz-zam>Zapisz zmiany</button></div></div>';
+
+  $('#modZam').innerHTML=h;
+  odswiezOsoby();
+  const sr=$('#selRolaWyp');if(sr)sr.addEventListener('change',odswiezOsoby);
+}
+
+function odswiezOsoby(){
+  const sr=$('#selRolaWyp'),so=$('#selOsobaWyp');if(!sr||!so)return;
+  const r=sr.value;
+  const wszyscy=r==='inne'?[...new Set([].concat(...Object.values(OSOBY)))]:(OSOBY[r]||[]);
+  so.innerHTML='<option value="">—</option>'+wszyscy.map(n=>'<option>'+esc(n)+'</option>').join('');
+}
+
+function zapiszModal(){
+  const o=DB.orders.find(x=>x.id===modId);if(!o)return;
+  const m=$('#modZam');
+  const p={orderId:o.id,doplata:R(+($('#inDoplata').value)||0),koszty:{},prow:{},osoby:{},wyklucz:{}};
+  m.querySelectorAll('[data-koszt]').forEach(i=>{p.koszty[i.dataset.koszt]=R(+i.value||0);});
+  m.querySelectorAll('[data-prow]').forEach(i=>{p.prow[i.dataset.prow]=R(+i.value||0);});
+  const inne=m.querySelector('[data-inne]');p.inne=inne?R(+inne.value||0):0;
+  m.querySelectorAll('[data-osoba]').forEach(i=>{p.osoby[i.dataset.osoba]=i.value;});
+  m.querySelectorAll('[data-wyklucz]').forEach(i=>{p.wyklucz[i.dataset.wyklucz]=i.checked;});
+  p.osoba_winna=o.osoba_winna||'';
+  dispatch('update_order',p);
+}
+
+// ---------- NOWE ZAMÓWIENIE ----------
+function rysujNowe(){
+  let h='<div class="mod-glowa"><h3>Nowe zamówienie</h3><button class="x" data-zamknij aria-label="Zamknij">✕</button></div>'
+    +'<div class="mod-cialo"><form id="fNowe" class="forma" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">'
+    +'<div class="pole"><label>Rynek</label><select name="board"><option>PL</option><option>EU</option></select></div>'
+    +'<div class="pole"><label>Data</label><input type="date" name="data" value="'+dzis()+'" required></div>'
+    +'<div class="pole"><label>Numer</label><input name="numer" placeholder="2026-148" required></div>'
+    +'<div class="pole"><label>Klient</label><input name="klient" required></div>'
+    +'<div class="pole"><label>Adres</label><input name="adres"></div>'
+    +'<div class="pole"><label>Kwota meble</label><input class="kw" type="number" name="meble" min="0" step="1" required></div>'
+    +'<div class="pole"><label>Kwota umowy <span style="text-transform:none">(puste = meble ×1,10)</span></label><input class="kw" type="number" name="umowa" min="0" step="1"></div>'
+    +ROLE.map(r=>'<div class="pole"><label>'+ROLA_NAZWA[r]+'</label><select name="os_'+r+'"><option value="">—</option>'
+      +(OSOBY[r]||[]).map(n=>'<option>'+esc(n)+'</option>').join('')+'</select></div>').join('')
+    +'<div class="akcje"><button class="btn zysk" type="submit">Dodaj zamówienie</button></div>'
+    +'</form></div>';
+  $('#modNowe').innerHTML=h;
+}
+
+// ---------- PANEL SYNC + USTAWIENIA ----------
+const OP_NAZWA={add_wplata:'wpłata',add_wyplata:'wypłata',add_faktura:'faktura',add_koszt:'koszt wspólny',
+  add_order:'nowe zamówienie',update_order:'edycja zamówienia',del_wplata:'usunięcie wpłaty',
+  del_wyplata:'usunięcie wypłaty',del_koszt:'usunięcie kosztu',del_faktura:'usunięcie faktury'};
+
+function rysujSync(){
+  let h='<div class="mod-glowa"><h3>Synchronizacja</h3><button class="x" data-zamknij aria-label="Zamknij">✕</button></div>'
+    +'<div class="mod-cialo">'
+    +'<p class="hint" style="margin-bottom:10px">Stan: '+(navigator.onLine?'online':'offline')
+    +(SY.ostatnia?' · ostatnia synchronizacja '+new Date(SY.ostatnia).toLocaleString('pl-PL'):'')+'</p>';
+  if(!OPS.length)h+='<div class="pusto">Kolejka pusta — wszystko zapisane w Google Sheets ✔</div>';
+  else{h+='<div class="op-lista">'+OPS.map(o=>'<div class="op"><b>'+(OP_NAZWA[o.type]||o.type)+'</b>'
+    +'<span class="hint">'+new Date(o.ts).toLocaleString('pl-PL')+'</span>'
+    +(o.err?'<span class="err">✕ '+esc(o.err)+'</span><button class="btn maly" data-ponow="'+o.id+'">ponów</button>'
+      +'<button class="btn maly strata" data-odrzuc="'+o.id+'">odrzuć</button>':'<span class="hint">czeka…</span>')
+    +'</div>').join('')+'</div>';}
+  h+='<div class="stopka-mod"><button class="btn zysk" data-syncnow>Synchronizuj teraz</button></div></div>';
+  $('#modSync').innerHTML=h;
+}
+
+function rysujUstaw(blad){
+  const c=CFG||{url:'',token:'',device:''};
+  $('#modUstaw').innerHTML='<div class="mod-glowa"><h3>Ustawienia połączenia</h3><button class="x" data-zamknij aria-label="Zamknij">✕</button></div>'
+    +'<div class="mod-cialo"><form id="fUstaw" style="display:flex;flex-direction:column;gap:12px">'
+    +'<div class="pole"><label>Adres API (Web app URL wdrożenia „API")</label><input name="url" value="'+esc(c.url)+'" placeholder="https://script.google.com/macros/s/…/exec" required></div>'
+    +'<div class="pole"><label>Token API</label><input name="token" value="'+esc(c.token)+'" required></div>'
+    +'<div class="pole"><label>Nazwa urządzenia</label><input name="device" value="'+esc(c.device)+'" placeholder="np. Telefon Artema" required></div>'
+    +(blad?'<p class="blad">'+esc(blad)+'</p>':'')
+    +'<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">'
+    +'<button type="button" class="btn strata" data-wyczysc>Rozłącz i wyczyść dane</button>'
+    +'<button class="btn zysk" type="submit">Zapisz i połącz</button></div></form></div>';
+}
+
+function ekranStartowy(blad){
+  $('#widok').innerHTML='<div class="setup"><h1>DEINEKA — Pulpit</h1>'
+    +'<p>Podłącz aplikację do swojego Google Apps Script. Adres i token dostaniesz po wdrożeniu Code.gs v6.2 '
+    +'(deployment „API", funkcja <b>initApiToken()</b>).</p>'
+    +'<form id="fStart" style="display:flex;flex-direction:column;gap:10px">'
+    +'<div class="pole"><label>Adres API</label><input name="url" placeholder="https://script.google.com/macros/s/…/exec" required></div>'
+    +'<div class="pole"><label>Token API</label><input name="token" required></div>'
+    +'<div class="pole"><label>Nazwa urządzenia</label><input name="device" placeholder="np. Telefon Artema" required></div>'
+    +(blad?'<p class="blad">'+esc(blad)+'</p>':'')
+    +'<button class="btn zysk" type="submit">Połącz</button></form></div>';
+}
+
+// ---------- Render główny ----------
+function render(){
+  if(!CFG){ekranStartowy();return;}
+  if(!DB){$('#widok').innerHTML='<div class="pusto">Pobieram dane…</div>';return;}
+  document.querySelectorAll('#taby button').forEach(b=>b.classList.toggle('on',b.dataset.t===F.tab));
+  initFiltry();
+  const map={pulpit:rPulpit,wplaty:rWplaty,wyplaty:rWyplaty,wspolne:rWspolne,stat:rStat,zespol:rZespol};
+  $('#widok').innerHTML=map[F.tab]();
+}
+
+function initFiltry(){
+  const lata=[...new Set((DB?DB.orders:[]).map(o=>+String(o.data).slice(0,4)).filter(Boolean))].sort();
+  const rb=new Date().getFullYear();
+  if(!lata.includes(rb))lata.push(rb);
+  if(!lata.includes(F.rok))F.rok=rb;
+  $('#fRok').innerHTML=lata.map(r=>'<option'+(r===F.rok?' selected':'')+'>'+r+'</option>').join('');
+  $('#fMies').innerHTML='<option value="0">Cały rok</option>'+MIES.map((m,i)=>'<option value="'+(i+1)+'"'+(F.mies===i+1?' selected':'')+'>'+m+'</option>').join('');
+  $('#fRynek').value=F.rynek;
+}
+
+async function polacz(dane,ktoryEkran){
+  CFG={url:dane.get('url').trim().replace(/\?.*$/,''),token:dane.get('token').trim(),device:dane.get('device').trim()};
+  try{
+    SY.busy=true;ustawPigulke();
+    await pobierzSnapshot();
+    ls.set(K_CFG,CFG);
+    SY.busy=false;ustawPigulke();
+    if($('#modUstaw').open)$('#modUstaw').close();
+    render();synchronizuj(true);
+  }catch(e){
+    SY.busy=false;CFG=ls.get(K_CFG);ustawPigulke();
+    const msg='Nie udało się połączyć: '+(e&&e.message||e);
+    if(ktoryEkran==='ustaw'){rysujUstaw(msg);}else{ekranStartowy(msg);}
+  }
+}
+
+// ---------- Zdarzenia ----------
+document.addEventListener('DOMContentLoaded',()=>{
+  if('serviceWorker' in navigator&&location.protocol==='https:'){
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  }
+  render();ustawPigulke();rysujNowe();
+  if(CFG)synchronizuj(true);
+
+  window.addEventListener('online',()=>{ustawPigulke();synchronizuj(true);});
+  window.addEventListener('offline',ustawPigulke);
+  setInterval(()=>{if(CFG&&(OPS.length||!DB))synchronizuj(true);},60000);
+
+  $('#fRok').addEventListener('change',e=>{F.rok=+e.target.value;render();});
+  $('#fMies').addEventListener('change',e=>{F.mies=+e.target.value;render();});
+  $('#fRynek').addEventListener('change',e=>{F.rynek=e.target.value;render();});
+  $('#taby').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DB)return;F.tab=b.dataset.t;render();});
+  $('#btnNowe').addEventListener('click',()=>{if(!DB)return;rysujNowe();$('#modNowe').showModal();});
+  $('#pigulka').addEventListener('click',()=>{rysujSync();$('#modSync').showModal();});
+  $('#btnUstaw').addEventListener('click',()=>{rysujUstaw();$('#modUstaw').showModal();});
+
+  $('#widok').addEventListener('click',e=>{
+    if(!DB)return;
+    const d1=e.target.closest('[data-del-wplata]');if(d1){const w=DB.wplaty.find(x=>x.id===d1.dataset.delWplata);
+      if(w&&w.tabRow&&confirm('Usunąć wpłatę '+fmt(w.kwota)+'?'))usunOnline({type:'del_wplata',payload:{tabRow:w.tabRow}});return;}
+    const d2=e.target.closest('[data-del-wyplata]');if(d2){const w=DB.wyplaty.find(x=>x.id===d2.dataset.delWyplata);
+      if(w&&w.tabRow&&confirm('Usunąć wypłatę '+fmtS(w.kwota)+'?'))usunOnline({type:'del_wyplata',payload:{tabRow:w.tabRow}});return;}
+    const d3=e.target.closest('[data-del-wspolny]');if(d3){const w=DB.wspolne.find(x=>x.id===d3.dataset.delWspolny);
+      if(w&&w.tabRow&&confirm('Usunąć koszt „'+w.opis+'"?'))usunOnline({type:'del_koszt',payload:{tabRow:w.tabRow}});return;}
+    const chip=e.target.closest('[data-rola]');if(chip){F.rolaZespol=chip.dataset.rola;render();return;}
+    const tr=e.target.closest('tr.klik');if(tr)otworzZam(tr.dataset.id);
+  });
+
+  $('#widok').addEventListener('submit',e=>{
+    if(e.target.id==='fWspolny'){e.preventDefault();const f=new FormData(e.target);
+      dispatch('add_koszt',{data:f.get('data'),kategoria:f.get('kategoria'),opis:f.get('opis').trim(),
+        typ:'jednorazowe',kwota:R(+f.get('kwota')||0)});return;}
+    if(e.target.id==='fStart'){e.preventDefault();polacz(new FormData(e.target),'start');return;}
+  });
+
+  $('#modZam').addEventListener('click',e=>{
+    const o=DB?DB.orders.find(x=>x.id===modId):null;
+    if(e.target.closest('[data-zamknij]')){$('#modZam').close();return;}
+    if(e.target.closest('[data-zapisz-zam]')){zapiszModal();$('#modZam').close();return;}
+    const sug=e.target.closest('[data-sug]');
+    if(sug&&o){const inp=$('#modZam').querySelector('[data-prow="'+sug.dataset.sug+'"]');
+      if(inp)inp.value=Math.round(R(o.kwota_meble)*RATES[sug.dataset.sug]);return;}
+    const d1=e.target.closest('[data-del-wplata]');if(d1){const w=DB.wplaty.find(x=>x.id===d1.dataset.delWplata);
+      if(w&&w.tabRow&&confirm('Usunąć wpłatę '+fmt(w.kwota)+'?'))usunOnline({type:'del_wplata',payload:{tabRow:w.tabRow}}).then(()=>rysujModal());return;}
+    const d2=e.target.closest('[data-del-wyplata]');if(d2){const w=DB.wyplaty.find(x=>x.id===d2.dataset.delWyplata);
+      if(w&&w.tabRow&&confirm('Usunąć wypłatę '+fmtS(w.kwota)+'?'))usunOnline({type:'del_wyplata',payload:{tabRow:w.tabRow}}).then(()=>rysujModal());return;}
+    const d3=e.target.closest('[data-del-faktura]');if(d3){const w=DB.faktury.find(x=>x.id===d3.dataset.delFaktura);
+      if(w&&w.tabRow&&confirm('Usunąć fakturę '+fmt(w.kwota)+'? Kwota zostanie odjęta z kosztów.'))
+        usunOnline({type:'del_faktura',payload:{board:w.board,tabRow:w.tabRow}}).then(()=>rysujModal());return;}
+  });
+
+  $('#modZam').addEventListener('submit',e=>{
+    e.preventDefault();const o=DB?DB.orders.find(x=>x.id===modId):null;if(!o)return;
+    const f=new FormData(e.target);
+    if(e.target.matches('[data-add-wplata]')){
+      dispatch('add_wplata',{orderId:o.id,data:f.get('data')||dzis(),typ:f.get('typ'),
+        kwota:R(+f.get('kwota')||0),komentarz:(f.get('komentarz')||'').trim()});
+    }else if(e.target.matches('[data-add-wyplata]')){
+      dispatch('add_wyplata',{orderId:o.id,data:f.get('data')||dzis(),rola:f.get('rola'),
+        osoba:f.get('osoba')||'',typ:f.get('typ'),kwota:R(+f.get('kwota')||0),
+        komentarz:(f.get('komentarz')||'').trim()});
+    }else if(e.target.matches('[data-add-faktura]')){
+      dispatch('add_faktura',{orderId:o.id,data:f.get('data')||dzis(),dostawca:f.get('dostawca'),
+        kategoria:f.get('kategoria'),kwota:R(+f.get('kwota')||0),nr:(f.get('nr')||'').trim()});
+    }
+    rysujModal();
+  });
+
+  $('#modNowe').addEventListener('click',e=>{if(e.target.closest('[data-zamknij]'))$('#modNowe').close();});
+  $('#modNowe').addEventListener('submit',e=>{
+    e.preventDefault();const f=new FormData(e.target);
+    const board=f.get('board'),numer=(f.get('numer')||'').trim();
+    if(DB.orders.some(x=>x.id===board+':'+numer)){alert('Numer '+numer+' już istnieje na rynku '+board+'.');return;}
+    const osoby={};ROLE.forEach(r=>osoby[r]=f.get('os_'+r)||'');
+    dispatch('add_order',{board:board,data:f.get('data'),numer:numer,klient:(f.get('klient')||'').trim(),
+      adres:(f.get('adres')||'').trim(),kwota_meble:R(+f.get('meble')||0),
+      kwota_umowy:R(+f.get('umowa')||0),osoby:osoby});
+    $('#modNowe').close();e.target.reset();F.tab='pulpit';render();
+  });
+
+  $('#modSync').addEventListener('click',e=>{
+    if(e.target.closest('[data-zamknij]')){$('#modSync').close();return;}
+    if(e.target.closest('[data-syncnow]')){$('#modSync').close();synchronizuj(false);return;}
+    const p=e.target.closest('[data-ponow]');if(p){const o=OPS.find(x=>x.id===p.dataset.ponow);
+      if(o)delete o.err;zapiszOps();rysujSync();synchronizuj(false);return;}
+    const od=e.target.closest('[data-odrzuc]');if(od){
+      if(confirm('Odrzucić tę operację? Nie trafi do Google Sheets.')){
+        OPS=OPS.filter(x=>x.id!==od.dataset.odrzuc);zapiszOps();rysujSync();ustawPigulke();
+        synchronizuj(true);}return;}
+  });
+
+  $('#modUstaw').addEventListener('click',e=>{
+    if(e.target.closest('[data-zamknij]')){$('#modUstaw').close();return;}
+    if(e.target.closest('[data-wyczysc]')){
+      if(confirm('Rozłączyć i usunąć lokalne dane z tego urządzenia? (Google Sheets zostają nietknięte)')){
+        ls.del(K_CFG);ls.del(K_DANE);ls.del(K_OPS);CFG=null;DB=null;OPS=[];
+        $('#modUstaw').close();ustawPigulke();render();}return;}
+  });
+
+  $('#modUstaw').addEventListener('submit',e=>{
+    if(e.target.id==='fUstaw'){e.preventDefault();polacz(new FormData(e.target),'ustaw');}
+  });
+});
+</script>
+</body>
+</html>
