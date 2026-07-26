@@ -35,6 +35,11 @@ input,select,textarea{font:inherit;color:inherit}
 .marka span{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--fornir)}
 .filtry{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
 .filtry select{background:#2e2820;color:#f3ecdd;border:1px solid #4a4234;border-radius:6px;padding:6px 8px}
+.filtry .szuk{background:#2e2820;color:#f3ecdd;border:1px solid #4a4234;border-radius:6px;padding:6px 10px;width:180px;-webkit-appearance:none;appearance:none}
+.filtry .szuk::placeholder{color:#9c8f78}
+.filtry .szuk.akt{border-color:var(--orzech);background:#3a3226}
+.szukInfo{margin:14px 0 0;padding:8px 12px;border-left:4px solid var(--orzech);background:#efe6d4;font-size:13px;border-radius:0 6px 6px 0}
+@media(max-width:560px){.filtry{width:100%}.filtry .szuk{flex:1 1 100%;width:auto;order:-1}}
 .btn{border:1px solid var(--fornir-d);background:var(--fornir);color:var(--tusz);
   border-radius:7px;padding:7px 13px;font-weight:600}
 .btn:hover{background:#e9dfc9}
@@ -169,6 +174,7 @@ table.mini select{border:1px solid var(--fornir-d);border-radius:5px;padding:4px
   <div class="marka"><b>DEINEKA</b><span>pulpit finansowy</span></div>
   <div class="filtry">
     <button class="pigulka" id="pigulka" title="Stan synchronizacji"><i></i><span id="pigulkaTxt">—</span></button>
+    <input id="fSzukaj" class="szuk" type="search" inputmode="search" autocomplete="off" placeholder="Szukaj: numer / klient" aria-label="Szukaj zamówienia">
     <select id="fRok" aria-label="Rok"></select>
     <select id="fMies" aria-label="Miesiąc"></select>
     <select id="fRynek" aria-label="Rynek">
@@ -198,7 +204,9 @@ table.mini select{border:1px solid var(--fornir-d);border-radius:5px;padding:4px
 <script>
 'use strict';
 /* ================================================================
-   DEINEKA — Pulpit finansowy · PWA v6.2.1
+   DEINEKA — Pulpit finansowy · PWA v6.3.4
+   POPRAWKI 26.07.2026 [S1]: pole wyszukiwania zamówień (numer / klient) w górnym pasku
+   — działa na zakładkach Pulpit i Wpłaty, pomija filtry okresu i rynku.
    POPRAWKI 25.07.2026: tabRow przy zapisie (ochrona przed duplikatami numerów),
    ostrzeżenie przy przepełnieniu localStorage.
    Frontend statyczny (GitHub Pages) + API w Google Apps Script.
@@ -444,16 +452,24 @@ function pochodne(o){
     rok:d.getFullYear(),mies:d.getMonth()+1};
 }
 
+// [S1] Wyszukiwanie zamowien (numer / klient) - dziala na zakladkach Pulpit i Wplaty,
+// pomija filtry roku / miesiaca / rynku, zeby dalo sie znalezc dowolne zamowienie.
+function normSzuk(s){return String(s==null?'':s).toLowerCase().replace(/\s+/g,' ').trim();}
+function szukQ(){return (F.tab==='pulpit'||F.tab==='wplaty')?normSzuk(F.szukaj):'';}
+function pasujeSzuk(o){const q=szukQ();if(!q)return true;if(!o)return false;
+  const t=normSzuk([o.numer,o.klient,o.board,o.status,o.data].join(' '));
+  return q.split(' ').every(w=>t.indexOf(w)>-1);}
 function zamowieniaOkres(){
+  const q=szukQ();
   return DB.orders.map(o=>({o,c:pochodne(o)}))
-    .filter(x=>(F.rynek==='BOTH'||x.o.board===F.rynek)&&x.c.rok===F.rok&&(F.mies===0||x.c.mies===F.mies))
+    .filter(x=>q?pasujeSzuk(x.o):((F.rynek==='BOTH'||x.o.board===F.rynek)&&x.c.rok===F.rok&&(F.mies===0||x.c.mies===F.mies)))
     .sort((a,b)=>String(b.o.data).localeCompare(String(a.o.data)));
 }
 function wOkresie(iso){if(!iso)return false;const d=new Date(iso+'T12:00:00');
   return d.getFullYear()===F.rok&&(F.mies===0||d.getMonth()+1===F.mies);}
 
 // ---------- Stan UI ----------
-const F={rok:new Date().getFullYear(),mies:0,rynek:'BOTH',tab:'pulpit',rolaZespol:'montazysty'};
+const F={rok:new Date().getFullYear(),mies:0,rynek:'BOTH',tab:'pulpit',rolaZespol:'montazysty',szukaj:''};
 
 // ---------- Render: wspólne kawałki ----------
 function znStat(s){const t={zaplacone:'zapłacone',czesciowo:'częściowo',niezaplacone:'niezapłacone',nadplata:'nadpłata',brak:'—'};
@@ -474,7 +490,7 @@ function rPulpit(){
   const zyskPrakt=zam.reduce((s,x)=>s+x.c.zysk_prakt,0)-wspS;
   let nal=0,nalN=0;DB.orders.forEach(o=>{const c=pochodne(o);if(c.pozostaje>0){nal+=c.pozostaje;nalN++;}});
 
-  const okres=(F.mies===0?'cały rok ':MIES[F.mies-1]+' ')+F.rok;
+  const okres=szukQ()?('szukaj: '+F.szukaj):((F.mies===0?'cały rok ':MIES[F.mies-1]+' ')+F.rok);
   let h='<div class="kpi">'
     +karta('Obrót · '+esc(okres),fmt(obrot),zam.length+' zamówień · PL '+zam.filter(x=>x.o.board==='PL').length+' / EU '+zam.filter(x=>x.o.board==='EU').length)
     +karta('Materiały',fmt(mat),obrot>0?pct(mat/obrot*100)+' obrotu':'')
@@ -484,6 +500,7 @@ function rPulpit(){
     +karta('Należności klientów',fmt(nal),nalN+' niezapłaconych · wszystkie okresy',nal>0?'minus':'plus')
     +'</div>';
 
+  if(szukQ())h+='<div class="szukInfo">Wyniki wyszukiwania: <b>'+esc(F.szukaj)+'</b> — '+zam.length+' zamówień (filtry roku / miesiąca / rynku pominięte)</div>';
   h+='<h2>Zamówienia</h2><div class="przewin"><table><thead><tr>'
     +'<th>Data</th><th>Numer</th><th>Klient</th><th></th><th class="kw">Umowa</th><th class="kw">Materiały</th>'
     +'<th class="kw">Prowizje ef.</th><th class="kw">Zysk ef.</th><th class="kw">Marża</th><th>Wpłata</th><th></th></tr></thead><tbody>';
@@ -503,7 +520,7 @@ function rPulpit(){
 // ---------- WPŁATY ----------
 function rWplaty(){
   const zam=zamowieniaOkres();
-  const lista=DB.wplaty.filter(w=>wOkresie(w.data)).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const lista=DB.wplaty.filter(w=>szukQ()?pasujeSzuk(DB.orders.find(x=>x.id===w.orderId)):wOkresie(w.data)).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
   const suma=lista.reduce((s,w)=>s+R(w.kwota),0);
   const niez=zam.filter(x=>x.c.pozostaje>0).sort((a,b)=>b.c.pozostaje-a.c.pozostaje);
   const nal=niez.reduce((s,x)=>s+x.c.pozostaje,0);
@@ -889,6 +906,9 @@ function initFiltry(){
   $('#fRok').innerHTML=lata.map(r=>'<option'+(r===F.rok?' selected':'')+'>'+r+'</option>').join('');
   $('#fMies').innerHTML='<option value="0">Cały rok</option>'+MIES.map((m,i)=>'<option value="'+(i+1)+'"'+(F.mies===i+1?' selected':'')+'>'+m+'</option>').join('');
   $('#fRynek').value=F.rynek;
+  const sz=$('#fSzukaj');
+  if(sz){const wid=(F.tab==='pulpit'||F.tab==='wplaty');sz.style.display=wid?'':'none';
+    if(sz.value!==F.szukaj)sz.value=F.szukaj;sz.classList.toggle('akt',!!szukQ());}
 }
 
 async function polacz(dane,ktoryEkran){
@@ -922,6 +942,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   $('#fRok').addEventListener('change',e=>{F.rok=+e.target.value;render();});
   $('#fMies').addEventListener('change',e=>{F.mies=+e.target.value;render();});
   $('#fRynek').addEventListener('change',e=>{F.rynek=e.target.value;render();});
+  let tSzuk=null;
+  const szukTeraz=v=>{clearTimeout(tSzuk);if(F.szukaj===v)return;F.szukaj=v;render();};
+  $('#fSzukaj').addEventListener('input',e=>{const v=e.target.value;clearTimeout(tSzuk);tSzuk=setTimeout(()=>szukTeraz(v),250);});
+  $('#fSzukaj').addEventListener('search',e=>szukTeraz(e.target.value));
+  $('#fSzukaj').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();szukTeraz(e.target.value);e.target.blur();}});
   $('#taby').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!DB)return;F.tab=b.dataset.t;render();});
   $('#btnNowe').addEventListener('click',()=>{if(!DB)return;rysujNowe();$('#modNowe').showModal();});
   $('#pigulka').addEventListener('click',()=>{rysujSync();$('#modSync').showModal();});
