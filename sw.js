@@ -1,4 +1,5 @@
-// DEINEKA Pulpit — service worker v6.3.4
+// DEINEKA Pulpit — service worker v6.4.0
+// ZMIANA 05.11.2026: cache v6.4.0 (nowe zakładki Należności / Prognoza / Plan vs fakt).
 // Cache'uje szkielet aplikacji (offline start). Zapytania do API idą zawsze siecią.
 //
 // ZMIANA 26.07.2026: nazwa cache podbita do v6.3.4 (wymusza pobranie index.html
@@ -9,7 +10,7 @@
 //  - HTML (nawigacja) pobierany strategią network-first — telefon dostaje nową
 //    wersję aplikacji od razu; offline nadal działa z kopii w cache.
 
-const CACHE = 'deineka-pwa-v6.3.4';
+const CACHE = 'deineka-pwa-v6.4.0';
 const PLIKI = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

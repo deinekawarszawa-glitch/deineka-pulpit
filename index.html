@@ -192,6 +192,9 @@ table.mini select{border:1px solid var(--fornir-d);border-radius:5px;padding:4px
   <button data-t="wspolne">Koszty wspólne</button>
   <button data-t="stat">Statystyka</button>
   <button data-t="zespol">Zespół</button>
+  <button data-t="naleznosci">Należności</button>
+  <button data-t="prognoza">Prognoza</button>
+  <button data-t="planfakt">Plan vs fakt</button>
 </nav>
 
 <main id="widok"></main>
@@ -204,7 +207,7 @@ table.mini select{border:1px solid var(--fornir-d);border-radius:5px;padding:4px
 <script>
 'use strict';
 /* ================================================================
-   DEINEKA — Pulpit finansowy · PWA v6.3.4
+   DEINEKA — Pulpit finansowy · PWA v6.4.0 (05.11.2026: + Należności · Prognoza · Plan vs fakt z serwera DEINEKA, tylko odczyt)
    POPRAWKI 26.07.2026 [S1]: pole wyszukiwania zamówień (numer / klient) w górnym pasku
    — działa na zakładkach Pulpit i Wpłaty, pomija filtry okresu i rynku.
    POPRAWKI 25.07.2026: tabRow przy zapisie (ochrona przed duplikatami numerów),
@@ -870,6 +873,7 @@ function rysujUstaw(blad){
     +'<div class="pole"><label>Adres API (Web app URL wdrożenia „API")</label><input name="url" value="'+esc(c.url)+'" placeholder="https://script.google.com/macros/s/…/exec" required></div>'
     +'<div class="pole"><label>Token API</label><input name="token" value="'+esc(c.token)+'" required></div>'
     +'<div class="pole"><label>Nazwa urządzenia</label><input name="device" value="'+esc(c.device)+'" placeholder="np. Telefon Artema" required></div>'
+    +'<div class="pole"><label>Token serwera DEINEKA (zakładki Należności · Prognoza · Plan vs fakt; tylko odczyt)</label><input name="srvToken" value="'+esc(c.srvToken||'')+'" placeholder="opcjonalnie"></div>'
     +(blad?'<p class="blad">'+esc(blad)+'</p>':'')
     +'<div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">'
     +'<button type="button" class="btn strata" data-wyczysc>Rozłącz i wyczyść dane</button>'
@@ -889,12 +893,42 @@ function ekranStartowy(blad){
 }
 
 // ---------- Render główny ----------
+// ---------- v6.4 (05.11.2026): zakładki z serwera DEINEKA (tylko odczyt) — Należności vs zobowiązania, Prognoza, Plan vs fakt ----------
+const SRV_API='https://srv1484773.hstgr.cloud/v2/fin-pwa/api';
+const SRV={d:null,t:0,blad:'',laduje:false};
+function srvDane(){
+  if(!CFG||!CFG.srvToken)return null;
+  if(SRV.d&&Date.now()-SRV.t<5*60*1000)return SRV.d;
+  if(!SRV.laduje){SRV.laduje=true;
+    fetch(SRV_API+'?t='+encodeURIComponent(CFG.srvToken)).then(r=>r.json()).then(j=>{SRV.laduje=false;if(!j.ok){SRV.blad=j.error==='auth'?'Zły token serwera':(j.error||'błąd');}else{SRV.d=j;SRV.t=Date.now();SRV.blad='';}render();})
+      .catch(e=>{SRV.laduje=false;SRV.blad='Brak połączenia z serwerem DEINEKA';render();});}
+  return SRV.d;
+}
+function srvBrak(){if(!CFG.srvToken)return '<div class="pusto">Ta zakładka czyta dane z serwera DEINEKA.<br>Wpisz „Token serwera DEINEKA” w Ustawieniach połączenia.</div>';
+  return '<div class="pusto">'+(SRV.blad?esc(SRV.blad):'Pobieram dane z serwera…')+'</div>';}
+const nN=v=>{const x=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(x)?null:x;};
+function srvTab(rows,cols,num,max){rows=rows||[];if(!rows.length)return '<div class="pusto">Brak danych</div>';const h=rows[0],b=rows.slice(1).filter(r=>r&&r.some(c=>c!==''&&c!=null)).slice(0,max||500);
+  return '<div style="overflow-x:auto"><table class="mini"><thead><tr>'+cols.map(i=>'<th>'+esc(h[i])+'</th>').join('')+'</tr></thead><tbody>'+b.map(r=>'<tr>'+cols.map(i=>{const v=r[i],n=num&&num.includes(i)?nN(v):null;return '<td'+(n!=null?' style="text-align:right;white-space:nowrap"':'')+'>'+(n!=null?fmtS(n):esc(v))+'</td>';}).join('')+'</tr>').join('')+'</tbody></table></div>';}
+function srvKV(rows){return (rows||[]).filter(r=>r&&r[0]).map(r=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--linia)"><span>'+esc(r[0])+'</span><b style="text-align:right">'+esc(r.slice(1).filter(x=>x!==''&&x!=null).join(' · '))+'</b></div>').join('');}
+function srvStopka(d){return '<p style="color:var(--szary);font-size:12px;margin:14px 0">Tylko odczyt · dane z serwera DEINEKA (kopia arkuszy co 30 min, ostatnia '+esc(new Date(d.pobrano).toLocaleString('pl-PL'))+').</p>';}
+function rNaleznosci(){const d=srvDane();if(!d)return srvBrak();const n=d.naleznosci,z=d.zobowiazania,s=n.suma-(z.razem||0);
+  return '<div class="kpi">'+karta('Należności od klientów',fmt(n.suma),n.n+' zamówień (bez SPISANE)')+karta('Zobowiązania wobec dostawców',fmt(z.razem||0),'po terminie '+fmt(z.po_terminie||0),z.po_terminie>0?'strata':'')+karta('Saldo',fmtS(s),'należności − zobowiązania',s<0?'strata':'zysk')+'</div>'
+   +'<h2>Dostawcy</h2>'+srvTab(d.dostawcy,[0,6,7,8,9,10,11,15,16],[6,7,9,11,15])
+   +'<h2>Należności od klientów</h2><div style="overflow-x:auto"><table class="mini"><thead><tr><th>Zamówienie</th><th>Klient</th><th>Data</th><th>Status</th><th>Umowa</th><th>Wpłaty</th><th>Pozostaje</th></tr></thead><tbody>'
+   +n.lista.map(x=>'<tr><td><b>'+esc(x.nr)+'</b> <span style="color:var(--szary)">'+esc(x.b)+'</span></td><td>'+esc(x.kl)+'</td><td>'+esc(x.d)+'</td><td>'+esc(x.st)+'</td><td style="text-align:right">'+fmt(x.ku)+'</td><td style="text-align:right">'+fmt(x.wpl)+'</td><td style="text-align:right"><b>'+fmt(x.poz)+'</b></td></tr>').join('')+'</tbody></table></div>'+srvStopka(d);}
+function rPrognoza(){const d=srvDane();if(!d)return srvBrak();const p=d.prognoza,t=p.tyg13||[];
+  return '<div class="karta" style="margin-bottom:12px">'+srvKV(p.podsumowanie)+'</div><h2>13 tygodni</h2>'+(t.length?srvTab(t,t[0].map((_,i)=>i),t[0].map((_,i)=>i).filter(i=>i>1)):'<div class="pusto">Brak</div>')
+   +'<h2>Trafność poprzednich prognoz</h2>'+srvTab(p.trafnosc,(p.trafnosc&&p.trafnosc[0]||[]).map((_,i)=>i),[])+srvStopka(d);}
+function rPlanFakt(){const d=srvDane();if(!d)return srvBrak();const p=d.planfakt,al=(p.lista||[]).slice(1).filter(r=>r[26]).length;
+  return '<div class="kpi">'+karta('Zamówień w zestawieniu',String(Math.max(0,(p.lista||[]).length-1)),'')+karta('Alerty (koszt > plan o 15%)',String(al),'',al?'strata':'')+karta('Umowy bez pliku planera',String(p.brak_planu),'')+'</div>'
+   +srvTab(p.lista,[0,1,2,3,5,10,9,15,21,22,23,24,25,26,27],[9,15,21,22,23,24,25])+'<h2>Podsumowanie</h2><div class="karta">'+srvKV(p.podsumowanie)+'</div>'+srvStopka(d);}
+
 function render(){
   if(!CFG){ekranStartowy();return;}
   if(!DB){$('#widok').innerHTML='<div class="pusto">Pobieram dane…</div>';return;}
   document.querySelectorAll('#taby button').forEach(b=>b.classList.toggle('on',b.dataset.t===F.tab));
   initFiltry();
-  const map={pulpit:rPulpit,wplaty:rWplaty,wyplaty:rWyplaty,wspolne:rWspolne,stat:rStat,zespol:rZespol};
+  const map={pulpit:rPulpit,wplaty:rWplaty,wyplaty:rWyplaty,wspolne:rWspolne,stat:rStat,zespol:rZespol,naleznosci:rNaleznosci,prognoza:rPrognoza,planfakt:rPlanFakt};
   $('#widok').innerHTML=map[F.tab]();
 }
 
@@ -912,7 +946,7 @@ function initFiltry(){
 }
 
 async function polacz(dane,ktoryEkran){
-  CFG={url:dane.get('url').trim().replace(/\?.*$/,''),token:dane.get('token').trim(),device:dane.get('device').trim()};
+  CFG={url:dane.get('url').trim().replace(/\?.*$/,''),token:dane.get('token').trim(),device:dane.get('device').trim(),srvToken:String(dane.get('srvToken')||(CFG&&CFG.srvToken)||'').trim()};
   try{
     SY.busy=true;ustawPigulke();
     await pobierzSnapshot();
