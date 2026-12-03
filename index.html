@@ -403,6 +403,26 @@ async function usunOnline(op){ // usuwanie tylko online, natychmiastowe
   return true;
 }
 
+// 03.12.2026 gł. 381: prowizja sprzedawcy = pełna kwota umowy × 2/3/4 % wg obrotu (jak wypłata w Drello)
+const PROG_SPRZ=(o,m)=>o>250000?.04:o>150000?.03:(m>='2026-10'||o>=50000)?.02:0;
+const kluczSprz=n=>String(n||'').trim().split(/\s+/)[0].toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ł/g,'l');
+let _OBR=null,_OBR_K='';
+function obrotySprz(){
+  const k=DB.orders.length+'|'+DB.wplaty.length;
+  if(_OBR&&_OBR_K===k&&_OBR.db===DB)return _OBR.o;
+  const zWpl={};DB.wplaty.forEach(w=>{if(R(w.kwota)>0)zWpl[w.orderId]=1;});
+  const o={};
+  DB.orders.forEach(x=>{const kto=kluczSprz(x.osoby&&x.osoby.sprzedawca),m=String(x.data||'').slice(0,7);
+    if(!kto||!/^\d{4}-\d{2}$/.test(m)||!zWpl[x.id])return;o[kto+'|'+m]=(o[kto+'|'+m]||0)+R(x.kwota_umowy_raw);});
+  _OBR={o,db:DB};_OBR_K=k;return o;
+}
+function sugSprz(o){
+  const kto=kluczSprz(o.osoby&&o.osoby.sprzedawca),raw=R(o.kwota_umowy_raw),m=String(o.data||'').slice(0,7);
+  if(kto==='artem')return 0;
+  if(!kto)return Math.round(raw*RATES.sprzedawca*100)/100;
+  return Math.round(raw*PROG_SPRZ(obrotySprz()[kto+'|'+m]||0,m)*100)/100;
+}
+
 // ---------- Wyliczenia (port z Code.gs v6.1) ----------
 function pochodne(o){
   const kw=o.koszty;
@@ -418,7 +438,7 @@ function pochodne(o){
 
   const sug={},ef={},prakt={};
   ROLE.forEach(r=>{
-    sug[r]=Math.round(meble*RATES[r]);
+    sug[r]=r==='sprzedawca'?sugSprz(o):Math.round(meble*RATES[r]);   /* 03.12.2026 gł. 381 */
     ef[r]=o.wyklucz[r]?0:Math.max(R(o.prow[r]),wyp[r],sug[r]);
     prakt[r]=o.wyklucz[r]?0:(wyp[r]>0?wyp[r]:sug[r]);
   });
@@ -728,7 +748,7 @@ function rysujModal(){
     +'<th>Rola</th><th class="kw">Naliczone</th><th class="kw">Sugerowane</th><th class="kw">Wypłacono</th>'
     +'<th class="kw">Efektywne</th><th>Osoba</th><th>Wyklucz</th></tr></thead><tbody>';
   ROLE.forEach(r=>{
-    h+='<tr><td>'+ROLA_NAZWA[r]+' <span class="hint">'+Math.round(RATES[r]*100)+'%</span></td>'
+    h+='<tr><td>'+ROLA_NAZWA[r]+' <span class="hint">'+(r==='sprzedawca'?'2-4% pełnej kwoty umowy':Math.round(RATES[r]*100)+'%')+'</span></td>'
     +'<td class="kw"><input type="number" min="0" step="1" data-prow="'+r+'" value="'+R(o.prow[r])+'"></td>'
     +'<td class="kw"><button class="btn maly" data-sug="'+r+'" title="wstaw sugerowane">'+fmt(c.sug[r])+'</button></td>'
     +'<td class="kw">'+fmt(c.wyp[r])+(c.kary[r]?' <span class="minus">(kara '+fmt(c.kary[r])+')</span>':'')+'</td>'
@@ -1011,7 +1031,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(e.target.closest('[data-zapisz-zam]')){zapiszModal();$('#modZam').close();return;}
     const sug=e.target.closest('[data-sug]');
     if(sug&&o){const inp=$('#modZam').querySelector('[data-prow="'+sug.dataset.sug+'"]');
-      if(inp)inp.value=Math.round(R(o.kwota_meble)*RATES[sug.dataset.sug]);return;}
+      if(inp)inp.value=sug.dataset.sug==='sprzedawca'?Math.round(sugSprz(o)):Math.round(R(o.kwota_meble)*RATES[sug.dataset.sug]);return;}   /* 03.12.2026 gł. 381 */
     const d1=e.target.closest('[data-del-wplata]');if(d1){const w=DB.wplaty.find(x=>x.id===d1.dataset.delWplata);
       if(w&&w.tabRow&&confirm('Usunąć wpłatę '+fmt(w.kwota)+'?'))usunOnline({type:'del_wplata',payload:{tabRow:w.tabRow}}).then(()=>rysujModal());return;}
     const d2=e.target.closest('[data-del-wyplata]');if(d2){const w=DB.wyplaty.find(x=>x.id===d2.dataset.delWyplata);

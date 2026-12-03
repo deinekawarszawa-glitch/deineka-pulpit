@@ -10,7 +10,7 @@
 //  - HTML (nawigacja) pobierany strategią network-first — telefon dostaje nową
 //    wersję aplikacji od razu; offline nadal działa z kopii w cache.
 
-const CACHE = 'deineka-pwa-v6.4.0';
+const CACHE = 'deineka-pwa-v6.4.1';
 const PLIKI = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
